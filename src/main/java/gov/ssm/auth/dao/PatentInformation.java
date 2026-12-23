@@ -18,6 +18,7 @@ public class PatentInformation {
     @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
     @Transient private boolean importedByAdmin;
     @Transient private boolean sharedWithCurrentUser;
+    @Transient private boolean editableByCurrentUser;
     @Transient private String importedMailId;
     @Transient private String submittedByName;
     @Transient private java.util.Map<String, String> dynamicFields = new java.util.LinkedHashMap<>();
@@ -54,6 +55,8 @@ public class PatentInformation {
     public String getUpdatedBy(){return getSubmittedByName();}
     public boolean isSharedWithCurrentUser(){return sharedWithCurrentUser;}
     public void setSharedWithCurrentUser(boolean shared){this.sharedWithCurrentUser=shared;}
+    public boolean isEditableByCurrentUser(){return editableByCurrentUser;}
+    public void setEditableByCurrentUser(boolean editable){this.editableByCurrentUser=editable;}
     public void assignUser(AppUser user) { this.user = user; if (user != null) this.importedMailId = user.getEmail(); }
     public String getMailId(){return user == null ? importedMailId : user.getEmail();} public String getPatentId(){return patentId;}
     public String getPatentTitle(){return patentTitle;} public String getPatentNumber(){return patentNumber;} public String getInventor(){return inventor;}

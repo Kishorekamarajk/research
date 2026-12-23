@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f3f7fc"><title>Submissions &amp; Records | C-DAC</title>
-    <link rel="stylesheet" th:href="@{/css/auth.css(v=2)}">
+    <link rel="stylesheet" th:href="@{/css/auth.css(v=3)}">
     <link rel="stylesheet" th:href="@{/css/research-domains.css(v=2)}">
 </head>
 <body class="workspace-page submissions-page">
@@ -16,11 +16,11 @@
     <section class="history-card records-page-card" aria-labelledby="records-title">
         <div class="history-heading">
             <div><p class="workspace-kicker">YOUR RECORDS</p><h1 id="records-title">Submission history</h1><span class="record-count" th:text="${#lists.size(submissions)} + ' submissions'">0 submissions</span></div>
-            <div class="history-filters" role="group" aria-label="Filter submissions">
+            <div class="records-heading-actions"><a class="record-report-button" th:href="@{/submissions/report}" target="_blank" rel="noopener">Open / Print PDF</a><div class="history-filters" role="group" aria-label="Filter submissions">
                 <button type="button" class="is-current" data-history-filter="ALL" th:text="|All (${#lists.size(submissions)})|">All (0)</button>
                 <button type="button" data-history-filter="PAPER" th:text="|Papers (${#lists.size(submissions.?[type == 'PAPER'])})|">Papers (0)</button>
                 <button type="button" data-history-filter="PATENT" th:text="|Patents (${#lists.size(submissions.?[type == 'PATENT'])})|">Patents (0)</button>
-            </div>
+            </div></div>
         </div>
         <div class="history-empty" th:if="${#lists.isEmpty(submissions)}"><span aria-hidden="true">&#8594;</span></a></div>
         <p class="submission-feedback submission-feedback-success" th:if="${submissionSuccess}" th:text="${submissionSuccess}" role="status"></p>
@@ -35,15 +35,21 @@
                 <span class="history-type" th:classappend="${submission.type == 'PAPER'} ? ' history-paper' : ' history-patent'" th:text="${submission.type == 'PAPER' ? 'PAPER' : 'PATENT'}">PAPER</span>
                 <strong class="record-entry-title" th:text="${submission.title}">Research title</strong>
                 <time th:text="${#temporals.format(submission.createdAt, 'dd MMM yyyy')}">14 Dec 2026</time>
-                <form class="record-delete-form" method="post" th:if="${!submission.sharedWithCurrentUser}"
+                <div class="record-actions">
+                <a class="record-edit-button" th:if="${submission.type == 'PAPER' and submission.editableByCurrentUser}"
+                   th:href="@{/submissions/paper/{id}/edit(id=${submission.id})}" aria-label="Edit paper" title="Edit paper">Edit</a>
+                <a class="record-edit-button" th:if="${submission.type == 'PATENT' and submission.editableByCurrentUser}"
+                   th:href="@{/submissions/patent/{id}/edit(id=${submission.id})}" aria-label="Edit patent" title="Edit patent">Edit</a>
+                <form class="record-delete-form" th:if="${!submission.sharedWithCurrentUser or (submission.type == 'PAPER' and submission.editableByCurrentUser)}"
                       th:action="@{/submissions/{type}/{id}/delete(type=${submission.type},id=${submission.id})}">
                     <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                    <button class="record-delete-button" type="submit">Delete</button>
+                    <button class="record-delete-button" type="submit" aria-label="Delete submission" title="Delete submission">Delete</button>
                 </form>
                 <button class="record-entry-details-button" type="button"
                         th:attr="data-details=${submission.detailsJson},data-record-title=${submission.title},data-record-type=${submission.type},data-submitted-by=${submission.submittedByName},data-updated-by=${submission.type == 'PAPER' ? submission.updatedBy : submission.submittedByName}" aria-label="View submitted details" title="View submitted details">
                     <svg class="record-entry-details-eye" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
                 </button>
+                </div>
             </article>
             <p class="records-no-match" hidden>No records in this category.</p>
         </div>

@@ -23,6 +23,7 @@ public class PaperInformation {
     @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
     @Transient private boolean importedByAdmin;
     @Transient private boolean sharedWithCurrentUser;
+    @Transient private boolean editableByCurrentUser;
     @Transient private String legacyDetailsJson;
     @Transient private String submittedByName;
     @Transient private java.util.Map<String, String> dynamicFields = new java.util.LinkedHashMap<>();
@@ -96,6 +97,8 @@ public class PaperInformation {
     public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
     public boolean isSharedWithCurrentUser() { return sharedWithCurrentUser; }
     public void setSharedWithCurrentUser(boolean shared) { this.sharedWithCurrentUser = shared; }
+    public boolean isEditableByCurrentUser() { return editableByCurrentUser; }
+    public void setEditableByCurrentUser(boolean editable) { this.editableByCurrentUser = editable; }
     public void assignUser(AppUser user) { this.user = user; if (user != null) this.mailId = user.getEmail(); }
 
     public boolean addOtherAuthorIfMissing(String authorName) {

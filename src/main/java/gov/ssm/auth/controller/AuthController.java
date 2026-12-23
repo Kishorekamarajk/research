@@ -105,7 +105,9 @@ public class AuthController {
 
     @GetMapping("/workspace")
     public String workspace(@AuthenticationPrincipal UserDetails user, Model model,
-            @RequestParam(defaultValue = "PAPER") String type) {
+            @RequestParam(defaultValue = "PAPER") String type,
+            @RequestParam(required = false) Long editPaper,
+            @RequestParam(required = false) Long editPatent) {
         if (user == null) {
             return "redirect:/login";
         }
@@ -117,6 +119,25 @@ public class AuthController {
         model.addAttribute("researchDomains", gov.ssm.auth.service.ResearchDomains.options());
         model.addAttribute("patentFormFields", patentFormFieldService.activeFields());
         model.addAttribute("patentAllFields", patentFormFieldService.allFields());
+        if (editPaper != null) {
+            try {
+                var paper = researchSubmissionService.findEditablePaper(user.getUsername(), editPaper);
+                model.addAttribute("editPaperId", paper.getId());
+                model.addAttribute("editPaperFields", paper.getDetailsJson());
+                model.addAttribute("editPaperValues", researchSubmissionService.editablePaperFields(user.getUsername(), editPaper));
+            } catch (IllegalArgumentException exception) {
+                model.addAttribute("submissionError", exception.getMessage());
+            }
+        }
+        if (editPatent != null) {
+            try {
+                var patent = researchSubmissionService.findEditablePatent(user.getUsername(), editPatent);
+                model.addAttribute("editPatentId", patent.getId());
+                model.addAttribute("editPatentFields", patent.getDetailsJson());
+            } catch (IllegalArgumentException exception) {
+                model.addAttribute("submissionError", exception.getMessage());
+            }
+        }
         return "home";
     }
 
@@ -154,6 +175,43 @@ public class AuthController {
         return "submissions";
     }
 
+    @GetMapping("/submissions/report")
+    public String submissionReport(@AuthenticationPrincipal UserDetails user, Model model) {
+        if (user == null) return "redirect:/login";
+        List<Object> submissions = researchSubmissionService.findForUser(user.getUsername());
+        model.addAttribute("email", user.getUsername());
+        model.addAttribute("submissions", submissions);
+        model.addAttribute("paperCount", submissions.stream().filter(item -> item instanceof gov.ssm.auth.dao.PaperInformation).count());
+        model.addAttribute("patentCount", submissions.stream().filter(item -> item instanceof gov.ssm.auth.dao.PatentInformation).count());
+        return "submission-report";
+    }
+
+    @GetMapping("/submissions/paper/{id}/edit")
+    public String editPaper(@AuthenticationPrincipal UserDetails user, @PathVariable Long id,
+            RedirectAttributes redirectAttributes) {
+        if (user == null) return "redirect:/login";
+        try {
+            researchSubmissionService.findEditablePaper(user.getUsername(), id);
+            return "redirect:/workspace?type=PAPER&editPaper=" + id;
+        } catch (IllegalArgumentException exception) {
+            redirectAttributes.addFlashAttribute("submissionError", exception.getMessage());
+            return "redirect:/submissions";
+        }
+    }
+
+    @GetMapping("/submissions/patent/{id}/edit")
+    public String editPatent(@AuthenticationPrincipal UserDetails user, @PathVariable Long id,
+            RedirectAttributes redirectAttributes) {
+        if (user == null) return "redirect:/login";
+        try {
+            researchSubmissionService.findEditablePatent(user.getUsername(), id);
+            return "redirect:/workspace?type=PATENT&editPatent=" + id;
+        } catch (IllegalArgumentException exception) {
+            redirectAttributes.addFlashAttribute("submissionError", exception.getMessage());
+            return "redirect:/submissions";
+        }
+    }
+
     @PostMapping("/submissions/{type}/{id}/delete")
     public String deleteSubmission(@AuthenticationPrincipal UserDetails user,
             @PathVariable String type, @PathVariable Long id,
@@ -167,6 +225,48 @@ public class AuthController {
         return "redirect:/submissions";
     }
 
+    @GetMapping("/submissions/{type}/{id}/pdf")
+    public org.springframework.http.ResponseEntity<byte[]> downloadSubmissionPdf(
+            @AuthenticationPrincipal UserDetails user, @PathVariable String type, @PathVariable Long id) {
+        if (user == null) return org.springframework.http.ResponseEntity.status(401).build();
+        String normalizedType = type == null ? "" : type.trim().toUpperCase(java.util.Locale.ROOT);
+        Object record = researchSubmissionService.findForUser(user.getUsername()).stream()
+                .filter(item -> item instanceof gov.ssm.auth.dao.PaperInformation || item instanceof gov.ssm.auth.dao.PatentInformation)
+                .filter(item -> java.util.Objects.equals(item instanceof gov.ssm.auth.dao.PaperInformation paper ? paper.getId()
+                        : ((gov.ssm.auth.dao.PatentInformation) item).getId(), id))
+                .filter(item -> normalizedType.equals(item instanceof gov.ssm.auth.dao.PaperInformation ? "PAPER" : "PATENT"))
+                .findFirst().orElse(null);
+        if (record == null) return org.springframework.http.ResponseEntity.notFound().build();
+
+        String title;
+        String submittedBy;
+        java.time.Instant createdAt;
+        String details;
+        if (record instanceof gov.ssm.auth.dao.PaperInformation paper) {
+            title = paper.getTitle(); submittedBy = paper.getSubmittedByName(); createdAt = paper.getCreatedAt(); details = paper.getDetailsJson();
+        } else {
+            gov.ssm.auth.dao.PatentInformation patent = (gov.ssm.auth.dao.PatentInformation) record;
+            title = patent.getTitle(); submittedBy = patent.getSubmittedByName(); createdAt = patent.getCreatedAt(); details = patent.getDetailsJson();
+        }
+        java.util.Map<String, String> fields = new java.util.LinkedHashMap<>();
+        try {
+            com.fasterxml.jackson.databind.JsonNode node = new com.fasterxml.jackson.databind.ObjectMapper().readTree(details);
+            node.fields().forEachRemaining(entry -> {
+                if (entry.getValue().isValueNode() && !entry.getKey().equalsIgnoreCase("title"))
+                    fields.put(entry.getKey(), entry.getValue().asText(""));
+            });
+        } catch (Exception ignored) { }
+        String date = java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy", java.util.Locale.ENGLISH)
+                .withZone(java.time.ZoneId.systemDefault()).format(createdAt);
+        byte[] pdf = gov.ssm.auth.util.SubmissionPdfGenerator.generate(title, normalizedType, submittedBy, date, fields);
+        String safeTitle = title == null ? "submission" : title.replaceAll("[^A-Za-z0-9._-]+", "_");
+        return org.springframework.http.ResponseEntity.ok()
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"" + normalizedType.toLowerCase(java.util.Locale.ROOT) + "_" + safeTitle + ".pdf\"")
+                .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                .body(pdf);
+    }
+
     @PostMapping("/submissions")
     public String createSubmission(@AuthenticationPrincipal UserDetails user,
             @RequestParam MultiValueMap<String, String> params,
@@ -175,6 +275,8 @@ public class AuthController {
         String normalizedType = type == null ? "" : type.trim().toUpperCase(java.util.Locale.ROOT);
         LinkedHashMap<String, String> fields = new LinkedHashMap<>();
         fields.put("title", params.getFirst("title"));
+        String editPaperId = params.getFirst("editPaperId");
+        String editPatentId = params.getFirst("editPatentId");
         if ("PAPER".equals(normalizedType)) {
             for (PaperFormField field : paperFormFieldService.activeFields()) {
                 fields.put(field.getFieldKey(), params.getFirst(field.getFieldKey()));
@@ -195,7 +297,15 @@ public class AuthController {
             }
         }
         try {
-            researchSubmissionService.create(user.getUsername(), normalizedType, fields);
+            if (editPaperId != null && !editPaperId.isBlank()) {
+                researchSubmissionService.findEditablePaper(user.getUsername(), Long.valueOf(editPaperId));
+            }
+            if (editPatentId != null && !editPatentId.isBlank()) {
+                researchSubmissionService.findEditablePatent(user.getUsername(), Long.valueOf(editPatentId));
+            }
+            researchSubmissionService.create(user.getUsername(), normalizedType, fields,
+                    editPaperId == null || editPaperId.isBlank() ? null : Long.valueOf(editPaperId),
+                    editPatentId == null || editPatentId.isBlank() ? null : Long.valueOf(editPatentId));
             redirectAttributes.addFlashAttribute("submissionSuccess", "Your " + normalizedType.toLowerCase(java.util.Locale.ROOT) + " information was saved.");
         } catch (IllegalArgumentException exception) {
             redirectAttributes.addFlashAttribute("submissionError", exception.getMessage());

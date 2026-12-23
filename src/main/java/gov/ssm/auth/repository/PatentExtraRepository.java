@@ -6,4 +6,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface PatentExtraRepository extends JpaRepository<PatentExtra, Long> {
     List<PatentExtra> findAllByPatentIdIn(List<Long> patentIds);
+    void deleteAllByPatent_Id(Long patentId);
 }

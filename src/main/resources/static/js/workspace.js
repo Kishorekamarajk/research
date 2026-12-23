@@ -68,6 +68,34 @@ document.addEventListener('DOMContentLoaded', () => {
     selectTopic(defaultTopic, false);
 
     const paperTitle = document.querySelector('#paper-form-panel input[name="title"]');
+    const paperForm = document.querySelector('#paper-form-panel form');
+    if (paperForm?.dataset.editFields) {
+        try {
+            const values = JSON.parse(paperForm.dataset.editFields);
+            const normalize = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+            Object.entries(values).forEach(([name, value]) => {
+                const key = normalize(name);
+                [...paperForm.elements].filter((field) => field.name && normalize(field.name) === key).forEach((field) => {
+                    const text = String(value ?? '');
+                    if (field.type === 'checkbox') field.checked = text.split(',').map((part) => part.trim()).includes(field.value);
+                    else if (field.tagName === 'SELECT') {
+                        const option = [...field.options].find((item) => normalize(item.value) === normalize(text));
+                        if (option) field.value = option.value;
+                        else if (text) { field.add(new Option(text, text)); field.value = text; }
+                    } else field.value = text;
+                });
+            });
+            const selectedDomain = [...paperForm.querySelectorAll('input[name="researchDomains"]:checked')]
+                .some((field) => field.dataset.otherDomain === 'true');
+            if (selectedDomain && otherDomainWrap && otherDomainInput) {
+                otherDomainWrap.hidden = false;
+                otherDomainInput.disabled = false;
+                otherDomainInput.required = true;
+            }
+        } catch (error) {
+            console.error('Could not load paper submission for editing.', error);
+        }
+    }
     const paperTitleOptions = document.getElementById('paper-title-suggestions');
     const paperTitleMatches = new Map();
     let autoFilledValues = new Map();
@@ -207,6 +235,15 @@ document.addEventListener('DOMContentLoaded', () => {
             .map((field) => [field, field.value]));
         patentLastFilledTitle = matchedPatent.title.trim().toLocaleLowerCase();
     };
+    const patentEditForm = document.querySelector('#patent-form-panel form');
+    if (patentEditForm?.dataset.editFields) {
+        try {
+            const fields = JSON.parse(patentEditForm.dataset.editFields);
+            fillPatentFromSuggestion({ title: fields.title || fields.patentTitle || '', fields });
+        } catch (error) {
+            console.error('Could not load patent submission for editing.', error);
+        }
+    }
     let patentSuggestionTimer;
     let patentSuggestionRequest;
     patentTitle?.addEventListener('input', () => {

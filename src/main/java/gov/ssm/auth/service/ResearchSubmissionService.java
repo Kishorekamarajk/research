@@ -75,24 +75,53 @@ public class ResearchSubmissionService {
         List<Object> result = new java.util.ArrayList<>();
         List<PaperInformation> userPapers = papers.findForUser(user.getId(), user.getUsername());
         List<PatentInformation> userPatents = patents.findForUser(user.getId(), user.getUsername());
+        attachPaperExtras(userPapers);
         userPapers.forEach(record -> {
+            boolean isAuthor = isPaperAuthor(record, user.getUsername());
             record.setSharedWithCurrentUser(!java.util.Objects.equals(record.getUserId(), user.getId()));
+            record.setEditableByCurrentUser(isAuthor);
             AppUser owner = record.getUser();
             record.setSubmittedByName(owner == null || owner.getUsername() == null || owner.getUsername().isBlank()
                     ? record.getUserEmail() : owner.getUsername());
         });
         userPatents.forEach(record -> {
             record.setSharedWithCurrentUser(!java.util.Objects.equals(record.getUserId(), user.getId()));
+            record.setEditableByCurrentUser(java.util.Objects.equals(record.getUserId(), user.getId()));
             AppUser owner = record.getUser();
             record.setSubmittedByName(owner == null || owner.getUsername() == null || owner.getUsername().isBlank()
                     ? record.getUserEmail() : owner.getUsername());
         });
-        attachPaperExtras(userPapers);
         attachPatentExtras(userPatents);
         result.addAll(userPapers);
         result.addAll(userPatents);
         result.sort((left, right) -> createdAt(right).compareTo(createdAt(left)));
         return result;
+    }
+
+    @Transactional(readOnly = true)
+    public PaperInformation findEditablePaper(String email, Long id) {
+        AppUser user = userByEmail(email);
+        PaperInformation paper = papers.findById(id).orElseThrow(() -> new IllegalArgumentException("Paper submission not found."));
+        attachPaperExtras(List.of(paper));
+        String name = user.getUsername();
+        if (!isPaperAuthor(paper, name)) throw new IllegalArgumentException("Only a listed author can edit this paper submission.");
+        return paper;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, String> editablePaperFields(String email, Long id) {
+        PaperInformation paper = findEditablePaper(email, id);
+        return paperSuggestionFields(paper, paperFormFieldService.allFields(), paper.getFirstAuthor(), paper.getOtherAuthor());
+    }
+
+    @Transactional(readOnly = true)
+    public PatentInformation findEditablePatent(String email, Long id) {
+        AppUser user = userByEmail(email);
+        PatentInformation patent = patents.findById(id).orElseThrow(() -> new IllegalArgumentException("Patent submission not found."));
+        if (!java.util.Objects.equals(patent.getUserId(), user.getId()))
+            throw new IllegalArgumentException("Only the submitter can edit this patent submission.");
+        attachPatentExtras(List.of(patent));
+        return patent;
     }
 
     @Transactional
@@ -159,9 +188,17 @@ public class ResearchSubmissionService {
         }
         AppUser user = userByEmail(email);
         accountLinkService.claimFor(user);
-        int deleted = normalizedType.equals("PAPER")
-                ? papers.deleteOwnedById(submissionId, user.getId())
-                : patents.deleteOwnedById(submissionId, user.getId());
+        int deleted;
+        if (normalizedType.equals("PAPER")) {
+            PaperInformation paper = papers.findById(submissionId).orElse(null);
+            if (paper == null) return false;
+            attachPaperExtras(List.of(paper));
+            if (!java.util.Objects.equals(paper.getUserId(), user.getId())
+                    && !isPaperAuthor(paper, user.getUsername())) return false;
+            deleted = papers.deleteAnyById(submissionId);
+        } else {
+            deleted = patents.deleteOwnedById(submissionId, user.getId());
+        }
         return deleted > 0;
     }
 
@@ -338,6 +375,16 @@ public class ResearchSubmissionService {
 
     @Transactional
     public void create(String email, String type, LinkedHashMap<String, String> fields) {
+        create(email, type, fields, null);
+    }
+
+    @Transactional
+    public void create(String email, String type, LinkedHashMap<String, String> fields, Long editPatentId) {
+        create(email, type, fields, null, editPatentId);
+    }
+
+    @Transactional
+    public void create(String email, String type, LinkedHashMap<String, String> fields, Long editPaperId, Long editPatentId) {
         String normalizedType = type == null ? "" : type.trim().toUpperCase(Locale.ROOT);
         if (!normalizedType.equals("PAPER") && !normalizedType.equals("PATENT")) throw new IllegalArgumentException("Unknown submission type.");
         String title = fields.getOrDefault("title", "").trim();
@@ -372,14 +419,19 @@ public class ResearchSubmissionService {
                 String address = user.getEmail();
                 submitterName = address != null && address.contains("@") ? address.substring(0, address.indexOf('@')) : address;
             }
-            if (!samePersonInList(submitterName, fields.getOrDefault("firstAuthor", ""))
+            if (editPaperId == null && !samePersonInList(submitterName, fields.getOrDefault("firstAuthor", ""))
                     && !samePersonInList(submitterName, fields.getOrDefault("otherAuthors", ""))) {
                 throw new IllegalArgumentException("Add your profile name (" + submitterName
                         + ") to First author or Other authors before submitting this paper.");
             }
-            PaperInformation existingPaper = papers.findFirstByPaperTitleIgnoreCaseOrderByIdAsc(title).orElse(null);
+            PaperInformation existingPaper = editPaperId == null
+                    ? papers.findFirstByPaperTitleIgnoreCaseOrderByIdAsc(title).orElse(null)
+                    : papers.findById(editPaperId).orElseThrow(() -> new IllegalArgumentException("Paper submission not found."));
             if (existingPaper != null) {
                 attachPaperExtras(List.of(existingPaper));
+                if (!isPaperAuthor(existingPaper, submitterName)) {
+                    throw new IllegalArgumentException("Only a listed author can edit this paper submission.");
+                }
                 Map<String, String> updatedFields = new LinkedHashMap<>(existingPaper.getDynamicFields());
                 updatedFields.putAll(fields);
                 existingPaper.applyExistingSubmissionFields(updatedFields);
@@ -401,11 +453,26 @@ public class ResearchSubmissionService {
             PaperInformation saved = papers.save(record);
             savePaperExtras(saved, fields);
         } else {
-            PatentInformation record = new PatentInformation(user, title, "{}");
+            PatentInformation record;
+            if (editPatentId != null) {
+                record = findEditablePatent(email, editPatentId);
+                record.getPendingExtras().forEach(fields::putIfAbsent);
+                if (patentExtras != null) patentExtras.deleteAllByPatent_Id(record.getId());
+            } else {
+                record = new PatentInformation(user, title, "{}");
+            }
             record.applyFields(fields);
             PatentInformation saved = patents.save(record);
             savePatentExtras(saved, fields);
         }
+    }
+
+    private boolean isPaperAuthor(PaperInformation paper, String name) {
+        if (paper == null || name == null || name.isBlank()) return false;
+        if (samePersonInList(name, paper.getFirstAuthor()) || samePersonInList(name, paper.getOtherAuthor())) return true;
+        return paper.getDynamicFields().entrySet().stream()
+                .filter(entry -> entry.getKey().toLowerCase(Locale.ROOT).contains("author"))
+                .anyMatch(entry -> samePersonInList(name, entry.getValue()));
     }
 
     private void validatePatentFields(LinkedHashMap<String, String> fields) {
