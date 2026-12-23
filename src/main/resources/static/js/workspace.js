@@ -307,7 +307,6 @@ document.addEventListener('DOMContentLoaded', () => {
     patentTitle?.addEventListener('focusout', resolveSelectedPatent);
     patentTitle?.addEventListener('blur', resolveSelectedPatent);
 
-    const paperForm = document.querySelector('#paper-form-panel form');
     const patentForm = document.querySelector('#patent-form-panel form');
     const paperValidationMessage = paperForm?.querySelector('.paper-validation-message');
     const successDialog = document.getElementById('paper-success-dialog');
@@ -515,7 +514,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const authorOptions = document.getElementById('paper-author-suggestions');
     const authorSuggestionsUrl = document.querySelector('#paper-form-panel .research-form')?.dataset.authorSuggestionsUrl || '/api/author-suggestions';
     document.querySelectorAll('#paper-form-panel .research-form label').forEach((label) => {
-        const input = label.querySelector('input:not([type="checkbox"]):not([type="hidden"])');
+        const input = label.querySelector('input:not([type="checkbox"]):not([type="hidden"]), textarea');
         if (!input) return;
         const key = (input.name || '').replace(/[^a-z]/gi, '').toLowerCase();
         const labelText = label.textContent.toLocaleLowerCase();
@@ -544,7 +543,7 @@ document.addEventListener('DOMContentLoaded', () => {
             request = new AbortController();
             try {
                 const response = await fetch(`${authorSuggestionsUrl}?q=${encodeURIComponent(query)}`, {
-                    headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: request.signal
+                    headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store', signal: request.signal
                 });
                 if (!response.ok) throw new Error(`Author suggestions request failed (${response.status})`);
                 if (!(response.headers.get('content-type') || '').includes('application/json')) {
