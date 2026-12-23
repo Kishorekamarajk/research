@@ -12,7 +12,7 @@
 <div class="dashboard-main-column">
     <header class="dashboard-topbar"><div><span class="dashboard-mobile-brand">C-DAC Research</span><span class="dashboard-topbar-title" th:text="${pageTitle}">Research records</span></div><div class="dashboard-topbar-right"><span class="dashboard-live-dot"></span><span>Submission manager</span></div></header>
     <main class="dashboard-content admin-records-content">
-        <div class="admin-records-heading"><div><p class="dashboard-hero-eyebrow">SUBMISSION MANAGEMENT</p><h1 th:text="${pageTitle}">Research records</h1><p>Review submitted information and view each record's fields.</p></div><div class="admin-record-actions">
+        <div class="admin-records-heading"><div><p class="dashboard-hero-eyebrow">SUBMISSION MANAGEMENT</p><h1 th:text="${pageTitle}">Research records</h1><p>Review submitted information and view each record's fields.</p></div><div class="admin-record-actions"><a class="admin-import-button" href="/admin/submissions/new?type=PAPER" th:href="@{/admin/submissions/new(type=${recordType})}">Create submission for user</a>
             <form id="admin-excel-import-form" class="admin-excel-import-form" enctype="multipart/form-data">
                 <input type="hidden" name="_csrf" th:value="${_csrf.token}">
                 <input id="admin-excel-import-file" type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>

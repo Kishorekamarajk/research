@@ -16,6 +16,121 @@ public final class SubmissionPdfGenerator {
 
     private SubmissionPdfGenerator() {}
 
+    public static byte[] generateTabularReport(String userName, String userEmail, int paperCount, int patentCount,
+            List<ReportRow> records) {
+        int[] widths = {25, 42, 88, 80, 75, 60, 177};
+        String[] headings = {"S.No", "Type", "Paper / patent title", "First author / inventor", "Other author", "Submitted date", "Submitted records"};
+        List<TableSegment> segments = new ArrayList<>();
+        for (ReportRow record : records) {
+            List<List<String>> cells = List.of(
+                    wrap(Integer.toString(record.serial()), 5), wrap(clean(record.type()), 9),
+                    wrap(clean(record.title()), 22), wrap(clean(record.firstAuthor()), 18),
+                    wrap(clean(record.otherAuthor()), 17), wrap(clean(record.submittedDate()), 14),
+                    wrap(clean(record.details()), 45));
+            int lineCount = cells.stream().mapToInt(List::size).max().orElse(1);
+            int offset = 0;
+            while (offset < lineCount) {
+                int take = Math.min(65, lineCount - offset);
+                List<List<String>> part = new ArrayList<>();
+                for (int column = 0; column < cells.size(); column++) {
+                    List<String> source = cells.get(column);
+                    if (offset > 0 && column < cells.size() - 1) part.add(List.of());
+                    else part.add(source.subList(Math.min(offset, source.size()), Math.min(offset + take, source.size())));
+                }
+                segments.add(new TableSegment(part, take));
+                offset += take;
+            }
+        }
+        List<List<TableSegment>> pages = new ArrayList<>();
+        List<TableSegment> currentPage = new ArrayList<>();
+        int usedHeight = 0;
+        for (TableSegment segment : segments) {
+            int height = segment.lines() * 8 + 8;
+            if (usedHeight + height > 670 && !currentPage.isEmpty()) {
+                pages.add(currentPage);
+                currentPage = new ArrayList<>();
+                usedHeight = 0;
+            }
+            currentPage.add(segment);
+            usedHeight += height;
+        }
+        if (!currentPage.isEmpty() || pages.isEmpty()) pages.add(currentPage);
+
+        List<String> streams = new ArrayList<>();
+        for (int pageIndex = 0; pageIndex < pages.size(); pageIndex++) {
+            StringBuilder stream = new StringBuilder();
+            stream.append("0.12 0.32 0.54 rg 24 776 547 42 re f\n");
+            text(stream, "F2", 12, 38, 801, "C-DAC | COMPLETE SUBMISSION RECORDS", "1 1 1 rg");
+            text(stream, "F1", 7.5, 38, 786, clean(userName) + "  |  " + clean(userEmail)
+                    + "  |  Papers: " + paperCount + "  |  Patents: " + patentCount, "0.88 0.94 0.99 rg");
+            int x = 24;
+            for (int column = 0; column < widths.length; column++) {
+                stream.append("0.88 0.93 0.97 rg ").append(x).append(" 736 ").append(widths[column]).append(" 34 re f\n");
+                stream.append("0.65 0.74 0.83 RG 0.65 w ").append(x).append(" 736 ").append(widths[column]).append(" 34 re S\n");
+                List<String> headingLines = wrap(headings[column], Math.max(7, widths[column] / 4));
+                int headingY = 754 + Math.max(0, (2 - headingLines.size()) * 7);
+                for (String headingLine : headingLines) {
+                    text(stream, "F2", 6.2, x + 4, headingY, headingLine, "0.15 0.27 0.39 rg");
+                    headingY -= 8;
+                }
+                x += widths[column];
+            }
+            int y = 736;
+            for (TableSegment segment : pages.get(pageIndex)) {
+                int height = segment.lines() * 8 + 8;
+                int xCell = 24;
+                for (int column = 0; column < widths.length; column++) {
+                    stream.append("1 1 1 rg ").append(xCell).append(' ').append(y - height).append(' ')
+                            .append(widths[column]).append(' ').append(height).append(" re f\n");
+                    stream.append("0.72 0.79 0.87 RG 0.55 w ").append(xCell).append(' ').append(y - height).append(' ')
+                            .append(widths[column]).append(' ').append(height).append(" re S\n");
+                    int textY = y - 11;
+                    for (String line : segment.cells().get(column)) {
+                        text(stream, "F1", 6.2, xCell + 4, textY, line, "0.15 0.20 0.27 rg");
+                        textY -= 8;
+                    }
+                    xCell += widths[column];
+                }
+                y -= height;
+            }
+            stream.append("0.72 0.79 0.87 RG 0.5 w 24 38 m 571 38 l S\n");
+            text(stream, "F1", 7, 24, 24, "C-DAC Research Management  |  Page " + (pageIndex + 1) + " of " + pages.size(), "0.40 0.48 0.56 rg");
+            streams.add(stream.toString());
+        }
+        return buildPdf(streams, 595, 842);
+    }
+
+    private static byte[] buildPdf(List<String> streams, int pageWidth, int pageHeight) {
+        int pageCount = streams.size();
+        int firstPageObject = 5;
+        int firstContentObject = firstPageObject + pageCount;
+        List<String> objects = new ArrayList<>();
+        objects.add("<< /Type /Catalog /Pages 2 0 R >>");
+        StringBuilder kids = new StringBuilder();
+        for (int page = 0; page < pageCount; page++) kids.append(firstPageObject + page).append(" 0 R ");
+        objects.add("<< /Type /Pages /Kids [" + kids + "] /Count " + pageCount + " >>");
+        objects.add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+        objects.add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+        for (int page = 0; page < pageCount; page++)
+            objects.add("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + pageWidth + " " + pageHeight
+                    + "] /Rotate 0 /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + (firstContentObject + page) + " 0 R >>");
+        for (String stream : streams)
+            objects.add("<< /Length " + stream.getBytes(StandardCharsets.US_ASCII).length + " >>\nstream\n" + stream + "\nendstream");
+        ByteArrayOutputStream pdf = new ByteArrayOutputStream();
+        write(pdf, "%PDF-1.4\n");
+        List<Integer> offsets = new ArrayList<>();
+        offsets.add(0);
+        for (int index = 0; index < objects.size(); index++) {
+            offsets.add(pdf.size());
+            write(pdf, (index + 1) + " 0 obj\n" + objects.get(index) + "\nendobj\n");
+        }
+        int xref = pdf.size();
+        write(pdf, "xref\n0 " + (objects.size() + 1) + "\n0000000000 65535 f \n");
+        for (int index = 1; index < offsets.size(); index++) write(pdf, String.format(java.util.Locale.ROOT, "%010d 00000 n \n", offsets.get(index)));
+        write(pdf, "trailer\n<< /Size " + (objects.size() + 1) + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF");
+        return pdf.toByteArray();
+    }
+
     public static byte[] generate(String title, String type, String submittedBy, String submittedDate,
             Map<String, String> fields) {
         List<Row> rows = new ArrayList<>();
@@ -150,4 +265,7 @@ public final class SubmissionPdfGenerator {
     private static String pdfEscape(String value) { return value.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)"); }
     private static void write(ByteArrayOutputStream output, String value) { output.writeBytes(value.getBytes(StandardCharsets.US_ASCII)); }
     private record Row(String label, String value) {}
+    public record ReportRow(int serial, String type, String title, String firstAuthor, String otherAuthor,
+            String submittedDate, String details) {}
+    private record TableSegment(List<List<String>> cells, int lines) {}
 }

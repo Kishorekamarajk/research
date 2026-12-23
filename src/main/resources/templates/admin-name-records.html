@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Name &amp; Records | C-DAC Admin</title>
+    <link rel="stylesheet" th:href="@{/css/auth.css(v=6)}">
+    <style>
+        .name-record-search{position:relative;z-index:3;width:min(680px,100%);margin-top:22px}.name-record-search label{display:grid;gap:8px;color:#29496b;font-size:13px;font-weight:750}.name-record-search input{width:100%;height:46px;box-sizing:border-box;padding:0 14px;border:1px solid #cbd9e8;border-radius:9px;background:#fff;color:#203b5b;font:500 14px "Segoe UI",Arial,sans-serif;box-shadow:0 2px 7px #18395c0a;outline:none}.name-record-search input::placeholder{color:#92a1b2;font-weight:400}.name-record-search input:hover{border-color:#9ebbd8}.name-record-search input:focus{border-color:#4d8bc1;box-shadow:0 0 0 4px #3d83bb1f}.name-record-options{position:absolute;top:calc(100% + 4px);left:0;right:0;max-height:270px;overflow:auto;padding:5px;border:1px solid #c8d8e8;border-radius:9px;background:#fff;box-shadow:0 12px 28px #18395c2e}.name-record-options[hidden]{display:none}.name-record-option{display:grid;width:100%;gap:2px;padding:10px 12px;border:0;border-radius:6px;background:#fff;color:#18395c;text-align:left;font:inherit;cursor:pointer}.name-record-option:hover{background:#eff6fc}.name-record-option small{color:#71839a;font-size:11px}.name-record-summary{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}.name-record-summary span{padding:9px 13px;border:1px solid #d8e4f0;border-radius:8px;background:#f6faff;color:#405b78;font-size:12px}.name-record-summary strong{margin-left:5px;color:#1e5d98}.name-record-table-wrap{overflow-x:auto;border:1px solid #cbd8e6;border-radius:10px;background:#fff}.name-record-table{width:100%;border-collapse:collapse;min-width:920px}.name-record-table th,.name-record-table td{padding:11px 10px;border:1px solid #d5e0ea;text-align:left;vertical-align:top;overflow-wrap:anywhere}.name-record-table th{background:#edf4fa;color:#29496b;font-size:11px}.name-record-table td{color:#405670;font-size:11px}.name-record-table th:first-child{width:52px}.name-record-table th:nth-child(2){width:78px}.name-record-table th:nth-child(3){width:19%}.name-record-table th:last-child{width:105px}.name-record-details{margin:0;padding-left:17px}.name-record-details li+li{margin-top:4px}.name-record-pdf{display:inline-flex;align-items:center;justify-content:center;min-height:31px;padding:0 10px;border:1px solid #c9dced;border-radius:7px;background:#f7fbff;color:#286ba7;font-size:11px;font-weight:750;text-decoration:none;white-space:nowrap}.name-record-pdf:hover{background:#eaf4ff}.name-record-empty{margin-top:18px;padding:30px;border:1px dashed #cbd8e6;border-radius:10px;background:#fff;color:#6b7e94;text-align:center}
+    </style>
+</head>
+<body class="admin-dashboard-page">
+<aside th:replace="~{admin-sidebar :: sidebar('name-records')}"></aside>
+<div class="dashboard-main-column">
+    <header class="dashboard-topbar"><div><span class="dashboard-mobile-brand">C-DAC Research</span><span class="dashboard-topbar-title">Name &amp; Records</span></div><div class="dashboard-topbar-right"><span class="dashboard-live-dot"></span><span>Submission manager</span></div></header>
+    <main class="dashboard-content">
+        <section class="workspace-welcome"><div><p class="workspace-kicker">USER SUBMISSION RECORDS</p><h1>Name &amp; Records</h1><p>Search for a user to view and download their paper and patent submissions.</p></div></section>
+        <div class="name-record-search"><label for="name-record-user-search">Search user by name or email</label><input id="name-record-user-search" type="search" autocomplete="off" placeholder="Start typing a name or email" th:value="${selectedUser == null ? '' : (selectedUser.username == null ? selectedUser.email : selectedUser.username + ' (' + selectedUser.email + ')')}"><div class="name-record-options" id="name-record-options" hidden></div></div>
+        <section th:if="${selectedUser != null}" aria-label="Selected user records">
+            <div class="name-record-summary"><span>User <strong th:text="${selectedUser.username == null ? selectedUser.email : selectedUser.username}">User</strong></span><span>Email <strong th:text="${selectedUser.email}">email</strong></span><span>Papers <strong th:text="${paperCount}">0</strong></span><span>Patents <strong th:text="${patentCount}">0</strong></span><a class="name-record-pdf" th:if="${!#lists.isEmpty(records)}" th:href="@{/admin/name-records/{email}/pdf(email=${selectedUser.email})}">Download Full Records PDF</a></div>
+            <div class="name-record-table-wrap" th:if="${!#lists.isEmpty(records)}"><table class="name-record-table"><thead><tr><th>S.No</th><th>Type</th><th>Paper / patent title</th><th>First author / inventor</th><th>Other author</th><th>Submitted date</th><th>Submitted records</th></tr></thead>
+                <tbody><tr th:each="record, row : ${records}"><td th:text="${row.count}">1</td><td th:text="${record.type}">PAPER</td><td th:text="${record.title}">Title</td><td th:text="${record.type == 'PAPER' ? record.firstAuthor : record.inventor}">Author</td><td th:text="${record.type == 'PAPER' ? record.otherAuthor : '—'}">Other author</td><td th:text="${#temporals.format(record.createdAt, 'dd MMM yyyy')}">Date</td><td><ul class="name-record-details"><li th:each="detail : ${record.toFieldMap().entrySet()}"><strong th:text="${detail.key + ':'}">Field:</strong> <span th:text="${detail.value}">Value</span></li></ul></td></tr></tbody>
+            </table></div>
+            <p class="name-record-empty" th:if="${#lists.isEmpty(records)}">No paper or patent submissions were found for this user.</p>
+        </section>
+    </main>
+</div>
+<script th:src="@{/js/admin-name-records.js(v=1)}" defer></script>
+</body>
+</html>

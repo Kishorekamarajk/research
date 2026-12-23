@@ -26,8 +26,8 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import jakarta.validation.Valid;
 import org.springframework.validation.BindingResult;
@@ -614,6 +614,164 @@ public class AdminController {
             model.addAttribute("dateFilterError", "From month/year must be on or before To month/year.");
         }
         return "admin-records";
+    }
+
+    @GetMapping("/admin/submissions/new")
+    public String newAdminSubmission(@RequestParam(defaultValue = "PAPER") String type, Model model) {
+        String normalizedType = "PATENT".equalsIgnoreCase(type) ? "PATENT" : "PAPER";
+        model.addAttribute("selectedTopic", normalizedType.toLowerCase(Locale.ROOT));
+        model.addAttribute("recordType", normalizedType);
+        model.addAttribute("accounts", users.findAll().stream()
+                .sorted(java.util.Comparator.comparing(account -> account.getUsername() == null ? "" : account.getUsername(), String.CASE_INSENSITIVE_ORDER))
+                .toList());
+        model.addAttribute("paperAllFields", paperFormFieldService.allFields());
+        model.addAttribute("patentAllFields", patentFormFieldService.allFields());
+        model.addAttribute("researchDomains", gov.ssm.auth.service.ResearchDomains.options());
+        return "admin-submission";
+    }
+
+    @GetMapping("/admin/name-records")
+    public String nameRecords(@RequestParam(defaultValue = "") String email, Model model) {
+        model.addAttribute("selectedEmail", email);
+        model.addAttribute("selectedUser", email.isBlank() ? null : users.findByEmailIgnoreCase(email).orElse(null));
+        List<Object> records = new ArrayList<>();
+        if (!email.isBlank()) {
+            AppUser selected = users.findByEmailIgnoreCase(email).orElse(null);
+            if (selected != null) {
+                List<PaperInformation> userPapers = papers.findForUser(selected.getId(), selected.getUsername());
+                List<PatentInformation> userPatents = patents.findForUser(selected.getId(), selected.getUsername());
+                researchSubmissionService.attachExtras(userPapers, "PAPER");
+                researchSubmissionService.attachExtras(userPatents, "PATENT");
+                records.addAll(userPapers);
+                records.addAll(userPatents);
+                records.sort((left, right) -> {
+                    Instant leftDate = left instanceof PaperInformation paper ? paper.getCreatedAt() : ((PatentInformation) left).getCreatedAt();
+                    Instant rightDate = right instanceof PaperInformation paper ? paper.getCreatedAt() : ((PatentInformation) right).getCreatedAt();
+                    return rightDate.compareTo(leftDate);
+                });
+            }
+        }
+        model.addAttribute("records", records);
+        model.addAttribute("paperCount", records.stream().filter(PaperInformation.class::isInstance).count());
+        model.addAttribute("patentCount", records.stream().filter(PatentInformation.class::isInstance).count());
+        return "admin-name-records";
+    }
+
+    @GetMapping("/admin/api/name-records/users")
+    @ResponseBody
+    public List<gov.ssm.auth.dto.AuthorSuggestion> searchNameRecordsUsers(@RequestParam(defaultValue = "") String q) {
+        String query = q.trim();
+        if (query.length() < 1) return List.of();
+        return users.findAuthorNameSuggestions(query, PageRequest.of(0, 20)).stream()
+                .map(account -> new gov.ssm.auth.dto.AuthorSuggestion(account.getUsername() == null || account.getUsername().isBlank()
+                        ? account.getEmail() : account.getUsername(), account.getEmail()))
+                .toList();
+    }
+
+    @GetMapping("/admin/name-records/records/{type}/{id}/pdf")
+    public ResponseEntity<byte[]> downloadUserRecordPdf(@PathVariable String type, @PathVariable Long id) {
+        String normalizedType = type.toUpperCase(Locale.ROOT);
+        String title;
+        String submittedBy;
+        Instant createdAt;
+        Map<String, String> fields;
+        if ("PAPER".equals(normalizedType)) {
+            PaperInformation paper = papers.findById(id).orElse(null);
+            if (paper == null) return ResponseEntity.notFound().build();
+            researchSubmissionService.attachExtras(List.of(paper), "PAPER");
+            title = paper.getTitle(); submittedBy = paper.getUserEmail(); createdAt = paper.getCreatedAt(); fields = paper.toFieldMap();
+        } else if ("PATENT".equals(normalizedType)) {
+            PatentInformation patent = patents.findById(id).orElse(null);
+            if (patent == null) return ResponseEntity.notFound().build();
+            researchSubmissionService.attachExtras(List.of(patent), "PATENT");
+            title = patent.getTitle(); submittedBy = patent.getUserEmail(); createdAt = patent.getCreatedAt(); fields = patent.toFieldMap();
+        } else return ResponseEntity.notFound().build();
+        String date = DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.ENGLISH).withZone(ZoneId.systemDefault()).format(createdAt);
+        byte[] pdf = gov.ssm.auth.util.SubmissionPdfGenerator.generate(title, normalizedType, submittedBy, date, fields);
+        String safeTitle = title == null ? "submission" : title.replaceAll("[^A-Za-z0-9._-]+", "_");
+        return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"" + normalizedType.toLowerCase(Locale.ROOT) + "_" + safeTitle + ".pdf\"")
+                .contentType(MediaType.APPLICATION_PDF).body(pdf);
+    }
+
+    @GetMapping("/admin/name-records/{email}/pdf")
+    public ResponseEntity<byte[]> downloadAllUserRecordsPdf(@PathVariable String email) {
+        AppUser selected = users.findByEmailIgnoreCase(email).orElse(null);
+        if (selected == null) return ResponseEntity.notFound().build();
+        List<PaperInformation> userPapers = papers.findForUser(selected.getId(), selected.getUsername());
+        List<PatentInformation> userPatents = patents.findForUser(selected.getId(), selected.getUsername());
+        researchSubmissionService.attachExtras(userPapers, "PAPER");
+        researchSubmissionService.attachExtras(userPatents, "PATENT");
+        List<gov.ssm.auth.util.SubmissionPdfGenerator.ReportRow> reportRows = new ArrayList<>();
+        List<Object> records = new ArrayList<>();
+        records.addAll(userPapers);
+        records.addAll(userPatents);
+        records.sort((left, right) -> {
+            Instant leftDate = left instanceof PaperInformation paper ? paper.getCreatedAt() : ((PatentInformation) left).getCreatedAt();
+            Instant rightDate = right instanceof PaperInformation paper ? paper.getCreatedAt() : ((PatentInformation) right).getCreatedAt();
+            return rightDate.compareTo(leftDate);
+        });
+        int serial = 1;
+        for (Object record : records) {
+            if (record instanceof PaperInformation paper) {
+                String details = paper.toFieldMap().entrySet().stream().map(entry -> entry.getKey() + ": " + entry.getValue())
+                        .collect(java.util.stream.Collectors.joining("; "));
+                reportRows.add(new gov.ssm.auth.util.SubmissionPdfGenerator.ReportRow(serial++, "PAPER", paper.getTitle(),
+                        paper.getFirstAuthor(), paper.getOtherAuthor(), DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.ENGLISH)
+                                .withZone(ZoneId.systemDefault()).format(paper.getCreatedAt()), details));
+            } else {
+                PatentInformation patent = (PatentInformation) record;
+                String details = patent.toFieldMap().entrySet().stream().map(entry -> entry.getKey() + ": " + entry.getValue())
+                        .collect(java.util.stream.Collectors.joining("; "));
+                reportRows.add(new gov.ssm.auth.util.SubmissionPdfGenerator.ReportRow(serial++, "PATENT", patent.getTitle(),
+                        patent.getInventor(), "—", DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.ENGLISH)
+                                .withZone(ZoneId.systemDefault()).format(patent.getCreatedAt()), details));
+            }
+        }
+        byte[] pdf = gov.ssm.auth.util.SubmissionPdfGenerator.generateTabularReport(
+                selected.getUsername() == null ? selected.getEmail() : selected.getUsername(), selected.getEmail(),
+                userPapers.size(), userPatents.size(), reportRows);
+        String safeName = (selected.getUsername() == null ? selected.getEmail() : selected.getUsername()).replaceAll("[^A-Za-z0-9._-]+", "_");
+        return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"" + safeName + "_all_records_A4_portrait.pdf\"")
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .contentType(MediaType.APPLICATION_PDF).body(pdf);
+    }
+
+    @GetMapping("/admin/api/author-suggestions")
+    @ResponseBody
+    public List<gov.ssm.auth.dto.AuthorSuggestion> adminAuthorSuggestions(
+            @RequestParam(defaultValue = "") String q, @AuthenticationPrincipal UserDetails admin) {
+        return researchSubmissionService.suggestAuthors(admin == null ? "" : admin.getUsername(), q);
+    }
+
+    @PostMapping("/admin/submissions/create")
+    public String createSubmissionForUser(@RequestParam String targetEmail, @RequestParam String type,
+            @RequestParam org.springframework.util.MultiValueMap<String, String> params,
+            RedirectAttributes redirectAttributes) {
+        String normalizedType = "PATENT".equalsIgnoreCase(type) ? "PATENT" : "PAPER";
+        LinkedHashMap<String, String> fields = new LinkedHashMap<>();
+        fields.put("title", params.getFirst("title"));
+        if ("PAPER".equals(normalizedType)) {
+            for (var field : paperFormFieldService.activeFields()) fields.put(field.getFieldKey(), params.getFirst(field.getFieldKey()));
+            List<String> domains = params.get("researchDomains");
+            fields.put(gov.ssm.auth.service.ResearchDomains.FIELD_KEY, domains == null ? "" : String.join(", ", domains));
+            fields.put(gov.ssm.auth.service.ResearchDomains.OTHER_FIELD_KEY, params.getFirst(gov.ssm.auth.service.ResearchDomains.OTHER_FIELD_KEY));
+        } else {
+            for (String key : List.of("patentId", "patentNumber", "inventor", "filedDate", "patentFilingCountry", "status"))
+                fields.put(key, params.getFirst(key));
+            for (var field : patentFormFieldService.activeFields()) {
+                if (!(field.getLabel() + " " + field.getFieldKey()).toLowerCase(Locale.ROOT).contains("status"))
+                    fields.put(field.getFieldKey(), params.getFirst(field.getFieldKey()));
+            }
+        }
+        try {
+            researchSubmissionService.create(targetEmail, normalizedType, fields);
+            redirectAttributes.addFlashAttribute("adminSubmissionSuccess", normalizedType + " submission saved for " + targetEmail + ".");
+        } catch (IllegalArgumentException exception) {
+            redirectAttributes.addFlashAttribute("adminSubmissionError", exception.getMessage());
+        }
+        return "redirect:/admin/submissions/new?type=" + normalizedType;
     }
 
     @PostMapping("/admin/papers/fields")
