@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Create account | C-DAC Research Admin</title><link rel="stylesheet" th:href="@{/css/auth.css(v=3)}"></head>
+<body class="admin-dashboard-page">
+<aside th:replace="~{admin-sidebar :: sidebar('create-user')}"></aside>
+<div class="dashboard-main-column">
+    <header class="dashboard-topbar"><div><span class="dashboard-mobile-brand">C-DAC Research</span><span class="dashboard-topbar-title">Create user account</span></div><div class="dashboard-topbar-right"><span class="dashboard-live-dot"></span><span>Administrator access</span></div></header>
+    <main class="dashboard-content admin-records-content">
+        <div class="admin-records-heading"><div><p class="dashboard-hero-eyebrow">ACCOUNT MANAGEMENT</p><h1>Create a researcher account</h1><p>Only administrators can create portal accounts.</p></div><a class="admin-records-back" th:href="@{/admin/users}">← User directory</a></div>
+        <section class="admin-account-card">
+            <div class="admin-account-card-heading"><span class="admin-account-icon" aria-hidden="true">＋</span><div><h2>New account</h2><p>The user can sign in with their C-DAC email and change the initial password later.</p></div></div>
+            <p class="admin-account-password">Initial password for this account: <strong>Cdac123#$</strong></p>
+            <form class="admin-account-form" th:action="@{/admin/users/create}" th:object="${form}" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <label for="account-email">C-DAC email address</label>
+                <input id="account-email" th:field="*{email}" type="email" autocomplete="email" placeholder="name@cdac.in" maxlength="254" required>
+                <p class="admin-account-field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}" role="alert">Enter a valid C-DAC email address.</p>
+                <label for="account-paper-id">Paper ID</label><input id="account-paper-id" th:field="*{paperId}" type="text" maxlength="255">
+                <label for="account-patent-id">Patent ID</label><input id="account-patent-id" th:field="*{patentId}" type="text" maxlength="255">
+                <label for="account-emp-id">Employee ID</label><input id="account-emp-id" th:field="*{empId}" type="text" maxlength="255">
+                <label for="account-username">Username</label><input id="account-username" th:field="*{username}" type="text" maxlength="255">
+                <label for="account-team">Team</label><input id="account-team" th:field="*{team}" type="text" maxlength="255">
+                <button type="submit">Create account <span aria-hidden="true">→</span></button>
+            </form>
+            <section class="admin-account-bulk" aria-labelledby="bulk-account-title">
+                <div class="admin-account-bulk-heading"><div><h2 id="bulk-account-title">Create accounts from Excel</h2><p>Upload an .xlsx workbook with an email column and optional Paper ID, Patent ID, Emp ID, Username, and Team columns.</p></div><a class="admin-records-back" th:href="@{/admin/users/template}">Download sample template</a></div>
+                <p class="admin-account-bulk-error" th:if="${accountImportError}" th:text="${accountImportError}" role="alert"></p>
+                <p class="admin-account-bulk-error" th:if="${param.uploadTooLarge}" role="alert">The workbook exceeds the 1 MB upload limit. Choose a smaller .xlsx file.</p>
+                <form class="admin-account-import-form" th:action="@{/admin/users/import}" method="post" enctype="multipart/form-data">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <label for="account-email-file">User data (.xlsx)</label>
+                    <div><input id="account-email-file" type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required><button type="submit">Import accounts</button></div>
+                </form>
+                <section class="admin-account-import-summary" th:if="${accountImportSummary}" aria-live="polite">
+                    <h3>Import summary</h3>
+                    <div class="admin-account-import-counts"><p>Total rows <strong th:text="${accountImportSummary.totalRows}">0</strong></p><p>Accounts created <strong th:text="${accountImportSummary.createdCount}">0</strong></p><p>Skipped rows <strong th:text="${accountImportSummary.skippedCount}">0</strong></p></div>
+                    <ul th:if="${!#lists.isEmpty(accountImportSummary.skippedRows)}"><li th:each="skipped : ${accountImportSummary.skippedRows}"><strong th:text="|Row ${skipped.rowNumber}:|">Row 2:</strong> <span th:text="${skipped.reason}">Reason</span></li></ul>
+                </section>
+            </section>
+        </section>
+    </main>
+</div>
+</body>
+</html>

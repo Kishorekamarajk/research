@@ -1,0 +1,2 @@
+ALTER TABLE IF EXISTS paper_information
+    ADD COLUMN IF NOT EXISTS updated_by VARCHAR(255);

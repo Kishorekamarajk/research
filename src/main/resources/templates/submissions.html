@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f3f7fc"><title>Submissions &amp; Records | C-DAC</title>
+    <link rel="stylesheet" th:href="@{/css/auth.css(v=2)}">
+    <link rel="stylesheet" th:href="@{/css/research-domains.css(v=2)}">
+</head>
+<body class="workspace-page submissions-page">
+<header class="workspace-header" id="workspace-top">
+    <a class="workspace-brand" th:href="@{/home}"><span class="workspace-emblem">C</span><span><strong>C-DAC</strong><small>SENIOR RESEARCH ACTIVITY PORTAL &#183; WORK MANAGEMENT</small></span></a>
+    <nav class="workspace-nav" aria-label="Main navigation"><a th:href="@{/home}"><span aria-hidden="true">&#9638;</span> <span>Dashboard</span></a><a th:href="@{/workspace#new-submission}"><span aria-hidden="true">&#9998;</span> <span>Research Workspace</span></a><a class="is-current" th:href="@{/submissions}"><span aria-hidden="true">&#9776;</span> <span>Submissions &amp; Records</span></a></nav>
+    <div class="workspace-user"><span class="workspace-user-email" th:text="${email}">researcher@cdac.in</span><form th:action="@{/logout}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button type="submit"><span aria-hidden="true">&#10162;</span> Sign out</button></form></div>
+</header>
+<main class="workspace-main submissions-main">
+    <section class="history-card records-page-card" aria-labelledby="records-title">
+        <div class="history-heading">
+            <div><p class="workspace-kicker">YOUR RECORDS</p><h1 id="records-title">Submission history</h1><span class="record-count" th:text="${#lists.size(submissions)} + ' submissions'">0 submissions</span></div>
+            <div class="history-filters" role="group" aria-label="Filter submissions">
+                <button type="button" class="is-current" data-history-filter="ALL" th:text="|All (${#lists.size(submissions)})|">All (0)</button>
+                <button type="button" data-history-filter="PAPER" th:text="|Papers (${#lists.size(submissions.?[type == 'PAPER'])})|">Papers (0)</button>
+                <button type="button" data-history-filter="PATENT" th:text="|Patents (${#lists.size(submissions.?[type == 'PATENT'])})|">Patents (0)</button>
+            </div>
+        </div>
+        <div class="history-empty" th:if="${#lists.isEmpty(submissions)}"><span aria-hidden="true">&#8594;</span></a></div>
+        <p class="submission-feedback submission-feedback-success" th:if="${submissionSuccess}" th:text="${submissionSuccess}" role="status"></p>
+        <p class="submission-feedback submission-feedback-error" th:if="${submissionError}" th:text="${submissionError}" role="alert"></p>
+        <form class="records-search" id="records-search-form" role="search" onsubmit="return false">
+            <label for="records-search-input">Search submissions</label>
+            <input id="records-search-input" type="search" placeholder="Search title, type, or submitted date" autocomplete="off">
+            <button type="button" id="records-search-clear">Clear</button>
+        </form>
+        <div class="records-list" th:if="${!#lists.isEmpty(submissions)}">
+            <article class="record-entry" th:each="submission : ${submissions}" th:attr="data-history-type=${submission.type},data-search=${submission.title + ' ' + submission.type + ' ' + #temporals.format(submission.createdAt, 'dd MMM yyyy')}">
+                <span class="history-type" th:classappend="${submission.type == 'PAPER'} ? ' history-paper' : ' history-patent'" th:text="${submission.type == 'PAPER' ? 'PAPER' : 'PATENT'}">PAPER</span>
+                <strong class="record-entry-title" th:text="${submission.title}">Research title</strong>
+                <time th:text="${#temporals.format(submission.createdAt, 'dd MMM yyyy')}">14 Dec 2026</time>
+                <form class="record-delete-form" method="post" th:if="${!submission.sharedWithCurrentUser}"
+                      th:action="@{/submissions/{type}/{id}/delete(type=${submission.type},id=${submission.id})}">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <button class="record-delete-button" type="submit">Delete</button>
+                </form>
+                <button class="record-entry-details-button" type="button"
+                        th:attr="data-details=${submission.detailsJson},data-record-title=${submission.title},data-record-type=${submission.type},data-submitted-by=${submission.submittedByName},data-updated-by=${submission.type == 'PAPER' ? submission.updatedBy : submission.submittedByName}" aria-label="View submitted details" title="View submitted details">
+                    <svg class="record-entry-details-eye" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+            </article>
+            <p class="records-no-match" hidden>No records in this category.</p>
+        </div>
+        <nav class="records-pagination" id="records-pagination" aria-label="Submission history pages" hidden>
+            <button type="button" id="records-page-previous">Previous</button>
+            <span id="records-page-status" aria-live="polite">Page 1 of 1</span>
+            <button type="button" id="records-page-next">Next</button>
+        </nav>
+    </section>
+    <dialog class="submission-details-modal" id="submission-details-modal" aria-labelledby="submission-details-title">
+        <div class="submission-details-header">
+            <div><p class="workspace-kicker">SUBMITTED RECORD</p><h2 id="submission-details-title">Submission details</h2></div>
+            <button class="submission-details-close" type="button" aria-label="Close details">&#215;</button>
+        </div>
+        <p class="submission-details-type" id="submission-details-type"></p>
+        <div class="submission-details-table-wrap">
+            <table class="submission-details-table">
+                <tbody id="submission-details-body"></tbody>
+            </table>
+        </div>
+    </dialog>
+    <footer class="workspace-footer">Centre for Development of Advanced Computing <span>&#183;</span> Research Management</footer>
+</main>
+<script th:src="@{/js/workspace.js(v=5)}" defer></script>
+</body>
+</html>

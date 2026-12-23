@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f3f7fc"><title>Research workspace | C-DAC</title>
+    <link rel="stylesheet" th:href="@{/css/auth.css}">
+    <link rel="stylesheet" th:href="@{/css/research-domains.css(v=1)}">
+</head>
+<body class="workspace-page">
+<header class="workspace-header" id="workspace-top">
+    <a class="workspace-brand" th:href="@{/home}"><span class="workspace-emblem">C</span><span><strong>C-DAC</strong><small>SENIOR RESEARCH ACTIVITY PORTAL &#183; WORK MANAGEMENT</small></span></a>
+    <nav class="workspace-nav" aria-label="Main navigation"><a th:href="@{/home}"><span aria-hidden="true">&#9638;</span> <span>Dashboard</span></a><a class="is-current" href="#new-submission"><span aria-hidden="true">&#9998;</span> <span>Research Workspace</span></a><a th:href="@{/submissions}"><span aria-hidden="true">&#9776;</span> <span>Submissions &amp; Records</span></a></nav>
+    <div class="workspace-user"><span class="workspace-user-email" th:text="${email}">researcher@cdac.in</span><form th:action="@{/logout}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button type="submit"><span aria-hidden="true">&#10162;</span> Sign out</button></form></div>
+</header>
+<main class="workspace-main">
+    <section class="workspace-welcome"><div><p class="workspace-kicker">RESEARCH WORKSPACE</p><h1>Your work, organized.</h1><p>Submit, manage, and track your research papers and patents in one central repository.</p></div><div class="welcome-stamp"><span aria-hidden="true">&#9638;</span><span><strong>R&amp;D Output</strong><small th:text="|${#lists.size(submissions)} submissions &#183; Active|">0 submissions &#183; Active</small></span></div></section>
+    <p class="notice success" th:if="${submissionSuccess}" th:text="${submissionSuccess}" role="status"></p>
+    <p class="notice error-notice" th:if="${submissionError}" th:text="${submissionError}" role="alert"></p>
+
+    <section class="topic-section" id="new-submission" aria-labelledby="topic-title" th:attr="data-default-topic=${selectedTopic}">
+        <div class="topic-heading"><div><p class="workspace-kicker">NEW SUBMISSION</p><h2 id="topic-title">What would you like to submit?</h2></div>
+        </div>
+        <div class="topic-options" role="tablist" aria-label="Submission topic">
+            <button class="topic-option" type="button" role="tab" data-topic="paper" aria-controls="paper-form-panel" aria-selected="false" tabindex="-1">
+                <span class="research-icon paper-icon" aria-hidden="true">P</span><span class="topic-option-copy"><strong>Paper information</strong><small>Conference and journal publications</small></span><span class="topic-chevron" aria-hidden="true">&#8964;</span>
+            </button>
+            <button class="topic-option" type="button" role="tab" data-topic="patent" aria-controls="patent-form-panel" aria-selected="false" tabindex="-1">
+                <span class="research-icon patent-icon" aria-hidden="true">I</span><span class="topic-option-copy"><strong>Patent information</strong><small>Record an invention or filing</small></span><span class="topic-chevron" aria-hidden="true">&#8964;</span>
+            </button>
+        </div>
+
+        <article class="topic-form-panel" id="paper-form-panel" role="tabpanel" tabindex="0">
+            <div class="research-card-heading"><span class="research-icon paper-icon" aria-hidden="true">P</span><div><h2>Paper information</h2><p>Enter publication details below.</p></div></div>
+            <form class="research-form" th:action="@{/submissions}" th:attr="data-author-suggestions-url=@{/api/author-suggestions}" method="post" novalidate>
+                <input type="hidden" name="type" value="PAPER">
+                <p class="paper-validation-message" role="alert" aria-live="assertive" hidden></p>
+                <label><span class="paper-field-label-text">Paper title<sup class="required-star" aria-hidden="true">*</sup></span><input name="title" data-field-label="Paper title" data-field-type="TEXT" list="paper-title-suggestions" maxlength="200" placeholder="Enter the paper title" autocomplete="off" required><datalist id="paper-title-suggestions"></datalist></label>
+                <datalist id="paper-author-suggestions"></datalist>
+                <fieldset class="research-domain-field"><legend>Paper Belongs To [domain(s)]</legend><div class="research-domain-options"><label th:each="domain : ${researchDomains}"><input type="checkbox" name="researchDomains" th:value="${domain}" th:attr="data-other-domain=${domain == 'Other (Please Specify)'}"><span th:text="${domain}">Domain</span></label></div><label class="research-domain-other" id="research-domain-other-wrap" hidden>Specify other domain<input type="text" name="researchDomainOther" id="research-domain-other" maxlength="200" placeholder="Enter research domain" disabled></label></fieldset>
+                <div th:each="field : ${paperAllFields}" th:attr="data-config-active=${field.active}">
+                    <label class="admin-added-paper-field" th:if="${field.inputType == 'SELECT'}"><span class="paper-field-label-text"><span th:text="${field.label}">Admin field label</span><sup class="required-star" th:unless="${field.optional}" aria-hidden="true">*</sup></span><select th:name="${field.fieldKey}" th:attr="data-field-label=${field.label},data-field-type=${field.inputType}" th:required="${!field.optional}"><option value="" th:text="|Select ${field.label}|">Select category</option><option th:each="option : ${field.options}" th:value="${option}" th:text="${option}"></option></select></label>
+                    <label class="admin-added-paper-field" th:unless="${field.inputType == 'SELECT'}"><span class="paper-field-label-text"><span th:text="${field.label}">Admin field label</span><sup class="required-star" th:unless="${field.optional}" aria-hidden="true">*</sup></span>
+                        <textarea th:if="${field.inputType == 'TEXTAREA'}" th:name="${field.fieldKey}" th:attr="data-field-label=${field.label},data-field-type=${field.inputType}" maxlength="2000" rows="3" th:required="${!field.optional}" th:placeholder="${field.label}"></textarea>
+                        <input th:if="${field.inputType != 'TEXTAREA'}" th:name="${field.fieldKey}" th:type="${#strings.toLowerCase(field.inputType)}" th:attr="data-field-label=${field.label},data-field-type=${field.inputType},list=${(#strings.equalsIgnoreCase(field.fieldKey, 'firstAuthor') or #strings.equalsIgnoreCase(field.fieldKey, 'otherAuthors') or #strings.toLowerCase(field.label).startsWith('other author') or #strings.toLowerCase(field.label).startsWith('first author')) ? 'paper-author-suggestions' : null},data-paper-author-role=${(#strings.equalsIgnoreCase(field.fieldKey, 'firstAuthor') or #strings.toLowerCase(field.label).startsWith('first author')) ? 'first' : ((#strings.equalsIgnoreCase(field.fieldKey, 'otherAuthors') or #strings.toLowerCase(field.label).startsWith('other author')) ? 'other' : null)}" maxlength="2000" th:required="${!field.optional}" th:placeholder="${field.label}">
+                    </label>
+                </div>
+                <button class="workspace-submit" type="submit">Save paper <span aria-hidden="true">&#8594;</span></button>
+            </form>
+        </article>
+
+        <article class="topic-form-panel" id="patent-form-panel" role="tabpanel" tabindex="0" hidden>
+            <div class="research-card-heading"><span class="research-icon patent-icon" aria-hidden="true">I</span><div><h2>Patent information</h2><p>Enter invention or filing details below.</p></div></div>
+            <form class="research-form" th:action="@{/submissions}" method="post" novalidate>
+                <input type="hidden" name="type" value="PATENT">
+                <label><span class="paper-field-label-text">Patent title<sup class="required-star" aria-hidden="true">*</sup></span><input name="title" data-field-label="Patent title" data-field-type="TEXT" list="patent-title-suggestions" maxlength="200" placeholder="Enter the patent title" autocomplete="off" required><datalist id="patent-title-suggestions"></datalist></label>
+                <label><span class="paper-field-label-text">Patent ID</span><input name="patentId" data-field-label="Patent ID" data-field-type="TEXT" maxlength="255" placeholder="Enter patent ID"></label>
+                <label><span class="paper-field-label-text">Patent Number</span><input name="patentNumber" data-field-label="Patent Number" data-field-type="TEXT" maxlength="255" placeholder="Enter patent number"></label>
+                <label><span class="paper-field-label-text">Inventor<sup class="required-star" aria-hidden="true">*</sup></span><input name="inventor" data-field-label="Inventor" data-field-type="TEXT" list="patent-inventor-suggestions" maxlength="2000" placeholder="Enter inventor name" autocomplete="off" required></label>
+                <datalist id="patent-inventor-suggestions"></datalist>
+                <label><span class="paper-field-label-text">Filed Date</span><input name="filedDate" data-field-label="Filed Date" data-field-type="DATE" type="date" min="1900-01-01" th:attr="max=${#temporals.format(#temporals.createNow(), 'yyyy-MM-dd')}"></label>
+                <label><span class="paper-field-label-text">Patent filing country<sup class="required-star" aria-hidden="true">*</sup></span><select name="patentFilingCountry" data-field-label="Patent filing country" data-field-type="SELECT" required><option value="" selected>Select a country</option><option>Afghanistan</option><option>Albania</option><option>Algeria</option><option>Andorra</option><option>Angola</option><option>Argentina</option><option>Australia</option><option>Austria</option><option>Bangladesh</option><option>Belgium</option><option>Bhutan</option><option>Brazil</option><option>Canada</option><option>China</option><option>Denmark</option><option>Egypt</option><option>Finland</option><option>France</option><option>Germany</option><option>Greece</option><option>India</option><option>Indonesia</option><option>Iran</option><option>Iraq</option><option>Ireland</option><option>Israel</option><option>Italy</option><option>Japan</option><option>Kenya</option><option>Malaysia</option><option>Maldives</option><option>Mexico</option><option>Nepal</option><option>Netherlands</option><option>New Zealand</option><option>Nigeria</option><option>Norway</option><option>Pakistan</option><option>Philippines</option><option>Poland</option><option>Portugal</option><option>Russia</option><option>Saudi Arabia</option><option>Singapore</option><option>South Africa</option><option>South Korea</option><option>Spain</option><option>Sri Lanka</option><option>Sweden</option><option>Switzerland</option><option>Thailand</option><option>Turkey</option><option>Ukraine</option><option>United Arab Emirates</option><option>United Kingdom</option><option>United States</option><option>Vietnam</option></select></label>
+                <label><span class="paper-field-label-text">Status<sup class="required-star" aria-hidden="true">*</sup></span><select name="status" data-field-label="Status" data-field-type="SELECT" required><option value="">Select patent status</option><option value="Filed / application submitted">Filed / application submitted</option><option value="Pending / under examination">Pending / under examination</option><option value="Granted / patent approved">Granted / patent approved</option></select></label>
+                <div th:each="field : ${patentAllFields}" th:if="${!#strings.containsIgnoreCase(field.label, 'status') and !#strings.containsIgnoreCase(field.fieldKey, 'status')}" th:attr="data-config-active=${field.active}">
+                    <label class="admin-added-paper-field"><span class="paper-field-label-text"><span th:text="${field.label}">Patent field label</span><sup class="required-star" th:if="${field.required}" aria-hidden="true">*</sup></span>
+                        <textarea th:if="${field.inputType == 'TEXTAREA'}" th:name="${field.fieldKey}" th:attr="data-field-label=${field.label},data-field-type=${field.inputType}" maxlength="2000" rows="3" th:required="${field.required}" th:placeholder="${field.label}"></textarea>
+                        <select th:if="${field.inputType == 'SELECT'}" th:name="${field.fieldKey}" th:attr="data-field-label=${field.label},data-field-type=${field.inputType}" th:required="${field.required}"><option value="" th:text="|Select ${field.label}|">Select option</option><option th:each="option : ${field.options}" th:value="${option}" th:text="${option}"></option></select>
+                        <input th:if="${field.inputType != 'TEXTAREA' and field.inputType != 'SELECT'}" th:name="${field.fieldKey}" th:type="${#strings.toLowerCase(field.inputType)}" th:attr="data-field-label=${field.label},data-field-type=${field.inputType}" maxlength="2000" th:required="${field.required}" th:placeholder="${field.label}">
+                    </label>
+                </div>
+                <button class="workspace-submit" type="submit">Save patent <span aria-hidden="true">&#8594;</span></button>
+            </form>
+        </article>
+    </section>
+
+    <a class="workspace-records-link" th:href="@{/submissions}"><span><strong>Submission history</strong><small>View and filter your saved papers and patents</small></span><span aria-hidden="true">&#8594;</span></a>
+    <footer class="workspace-footer">Centre for Development of Advanced Computing <span>&#183;</span> Research Management</footer>
+</main>
+<dialog class="submission-success-dialog" id="paper-success-dialog" aria-labelledby="paper-success-title">
+    <button class="submission-success-close" type="button" aria-label="Close confirmation">&#215;</button>
+    <span class="submission-success-icon" aria-hidden="true">&#10003;</span>
+    <p class="workspace-kicker">SUBMISSION SAVED</p>
+    <h2 id="paper-success-title">Paper submitted successfully</h2>
+    <p id="paper-success-message">Your paper information has been saved.</p>
+    <button class="submission-success-action" type="button">Done</button>
+</dialog>
+<script th:src="@{/js/workspace.js(v=31)}" defer></script>
+</body>
+</html>

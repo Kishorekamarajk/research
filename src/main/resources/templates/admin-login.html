@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Administrator sign in | C-DAC</title><link rel="stylesheet" th:href="@{/css/auth.css}"></head>
+<body class="login-page admin-login-page">
+<main class="login-card">
+    <div class="login-heading"><span class="login-mark" aria-hidden="true">A</span><div><p class="login-eyebrow">RESTRICTED ACCESS</p><h1>Admin sign in</h1><p class="login-subtitle">C-DAC Research Management</p></div></div>
+    <p th:if="${param.error}" class="login-error" role="alert">Admin email or password is incorrect.</p>
+    <p th:if="${param.csrfError}" class="login-error" role="alert">This sign-in page expired. Refresh it and try again.</p>
+    <p th:if="${param.unauthorized}" class="login-error" role="alert">This page requires an administrator account. Sign in with your admin credentials.</p>
+    <p th:if="${param.logout}" class="login-success" role="status">You have signed out.</p>
+    <form class="login-form" th:action="@{/adminportal/authenticate}" method="post">
+        <label for="username">Administrator email</label><input class="login-input" id="username" name="username" type="email" autocomplete="username" placeholder="admin@cdac.in" required>
+        <label for="password">Password</label><input class="login-input" id="password" name="password" type="password" autocomplete="current-password" required>
+        <button class="login-submit" type="submit">Sign in to admin</button>
+    </form>
+    <p class="login-register"><a th:href="@{/login}">Return to user login</a></p>
+</main>
+</body>
+</html>

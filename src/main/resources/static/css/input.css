@@ -1,0 +1,80 @@
+﻿@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face{
+	font-family: 'Manrope';
+	src: url('../fonts/Manrope-Regular.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face{
+	font-family: 'Manrope';
+	src: url('../fonts/Manrope-Bold.woff2') format('woff2');
+	font-weight: 700;
+	font-style: normal;
+	font-display: swap;
+}
+
+
+@font-face {
+  font-family: 'Material Icons'; /* This name is the "ID" */
+  src: url('../fonts/MaterialIcons.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+}
+
+/* Update your CSS to this */
+/* 1. Define the font family */
+@font-face {
+  font-family: 'Material Symbols Outlined'; /* Match the name exactly */
+  font-style: normal;
+  font-weight: 400;
+  src: url('../fonts/MaterialIcons.woff2') format('woff2');
+}
+
+/* 2. Configure the class to use the font and ligatures */
+@font-face {
+  font-family: 'Material Symbols Outlined'; /* Use this name to match your HTML */
+  font-style: normal;
+  font-weight: 400;
+  src: url('../fonts/MaterialIcons.woff2') format('woff2');
+}
+
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined' !important;
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+
+  /* THE CRITICAL FIX: Enabling ligatures for local fonts */
+  -webkit-font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'liga';
+  text-rendering: optimizeLegibility;
+}
+
+
+/* Custom styles */
+@layer base {
+  body {
+    @apply bg-gray-50 text-secondary font-sans;
+  }
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  @apply bg-slate-300 rounded-full;
+}

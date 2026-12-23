@@ -1,0 +1,7 @@
+.kpi-modal-actions .kpi-month-filter{display:flex;align-items:center;gap:7px;color:#71829a;font-size:10px;white-space:nowrap}
+.kpi-month-filter input{width:142px;height:38px;padding:7px 8px;border:1px solid #d8e4f0;border-radius:9px;background:#fff;color:#263b56;font:inherit;font-size:11px}
+.kpi-month-filter input:focus{outline:3px solid #4589c929;border-color:#6ea2d4}
+.kpi-month-filter[hidden]{display:none}
+.analytics-kpi-button{width:100%;font:inherit;text-align:left;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease}
+.analytics-kpi-button:hover{transform:translateY(-2px);box-shadow:0 12px 26px #263f6114}
+@media(max-width:1000px){.admin-kpi-modal .kpi-modal-actions{flex-wrap:wrap}.admin-kpi-modal #kpi-modal-status{flex:1 1 100%}.admin-kpi-modal #kpi-modal-search{order:2;flex:1 1 100%;max-width:none}.admin-kpi-modal .kpi-month-filter{order:3;flex:1 1 auto}.admin-kpi-modal .kpi-month-filter input{width:130px}.admin-kpi-modal .kpi-export-link{order:4;margin-left:auto}}

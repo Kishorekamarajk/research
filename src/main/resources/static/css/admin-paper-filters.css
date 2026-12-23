@@ -1,0 +1,6 @@
+.admin-search.admin-paper-date-search{display:grid;grid-template-columns:auto minmax(180px,1.35fr) auto minmax(145px,.8fr) auto minmax(145px,.8fr) auto auto;align-items:center;gap:10px}
+.admin-paper-date-search input[type=month]{height:38px;min-width:0;padding:7px 9px;border:1px solid #dce5ef;border-radius:8px;background:#fff;color:#203d5d;font:inherit;font-size:11px}
+.admin-paper-date-search input[type=month]:focus{outline:none;border-color:#78a7d4;box-shadow:0 0 0 3px #4a8bc21c}
+.admin-date-range-error{grid-column:1/-1;margin:8px 0 0;color:#b54732;font-size:12px}
+@media(max-width:1050px){.admin-search.admin-paper-date-search{grid-template-columns:auto minmax(0,1fr) auto minmax(140px,.8fr) auto minmax(140px,.8fr) auto auto;gap:8px}.admin-paper-date-search>label:first-child,.admin-paper-date-search>#record-search{grid-column:1/-1}}
+@media(max-width:650px){.admin-search.admin-paper-date-search{grid-template-columns:minmax(105px,.7fr) minmax(0,1fr) minmax(105px,.7fr) minmax(0,1fr)}.admin-paper-date-search>label:first-child,.admin-paper-date-search>#record-search{grid-column:1/-1}.admin-paper-date-search>button{grid-column:1}.admin-paper-date-search>a{grid-column:2}}

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${pageTitle} + ' | C-DAC Research Admin'">Research records | Admin</title>
+    <link rel="stylesheet" th:href="@{/css/auth.css}">
+    <link rel="stylesheet" th:href="@{/css/admin-paper-filters.css(v=1)}">
+</head>
+<body class="admin-dashboard-page">
+<aside th:replace="~{admin-sidebar :: sidebar(${recordType == 'PAPER' ? 'papers' : 'patents'})}"></aside>
+<div class="dashboard-main-column">
+    <header class="dashboard-topbar"><div><span class="dashboard-mobile-brand">C-DAC Research</span><span class="dashboard-topbar-title" th:text="${pageTitle}">Research records</span></div><div class="dashboard-topbar-right"><span class="dashboard-live-dot"></span><span>Submission manager</span></div></header>
+    <main class="dashboard-content admin-records-content">
+        <div class="admin-records-heading"><div><p class="dashboard-hero-eyebrow">SUBMISSION MANAGEMENT</p><h1 th:text="${pageTitle}">Research records</h1><p>Review submitted information and view each record's fields.</p></div><div class="admin-record-actions">
+            <form id="admin-excel-import-form" class="admin-excel-import-form" enctype="multipart/form-data">
+                <input type="hidden" name="_csrf" th:value="${_csrf.token}">
+                <input id="admin-excel-import-file" type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+                <label for="admin-excel-import-file" class="admin-import-button">↑ Import Excel (.xlsx)</label>
+            </form>
+            <a class="admin-import-template" th:href="@{/admin/api/submissions/template(type=${#strings.toLowerCase(recordType)})}">Download Sample Template</a>
+            <a class="admin-records-back" th:href="@{/admin/dashboard}">← Dashboard</a>
+        </div></div>
+        <section class="paper-field-manager" th:if="${recordType == 'PAPER'}" aria-labelledby="paper-field-manager-title">
+            <div class="paper-field-manager-heading"><div><h2 id="paper-field-manager-title">Paper form fields</h2><p>Add labels here to show matching inputs on the user paper submission form.</p></div><span class="paper-field-count" th:text="|${#lists.size(paperFields)} fields|">0 fields</span></div>
+            <p class="paper-field-message success" th:if="${fieldSuccess}" th:text="${fieldSuccess}" role="status"></p>
+            <p class="paper-field-message error-notice" th:if="${fieldError}" th:text="${fieldError}" role="alert"></p>
+            <p class="paper-field-message error-notice" th:if="${param.csrfError}" role="alert">This admin form expired. Refresh the page and try again.</p>
+            <form class="paper-field-add-form" th:action="@{/admin/papers/fields}" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <label>Field label<input name="label" maxlength="120" placeholder="e.g. DOI number" required></label>
+                <label>Input type<select name="inputType" data-paper-field-type required><option value="TEXT">Short text</option><option value="TEXTAREA">Long text</option><option value="EMAIL">Email</option><option value="NUMBER">Number</option><option value="DATE">Date</option><option value="MONTH">Month and year</option><option value="SELECT">Dropdown</option></select></label>
+                <label class="paper-field-options" hidden>Dropdown choices<input name="options" maxlength="500" placeholder="National Conference, International Conference, Journal"></label>
+                <label>Display order<input type="number" name="displayOrder" min="0" max="10000" th:value="${#lists.size(paperFields)}" required></label>
+                <label class="paper-field-required"><input type="checkbox" name="required" value="true"> Required</label>
+                <button type="submit">Add field</button>
+            </form>
+            <div class="paper-field-list" th:if="${!#lists.isEmpty(paperFields)}">
+                <div class="paper-field-row" th:each="field : ${paperFields}">
+                    <span class="paper-field-row-label"><strong th:text="${field.label}">DOI number</strong><small th:text="|${field.inputType} � ${field.required ? 'Required' : 'Optional'} � ${field.active ? 'Active' : 'Inactive'}|">TEXT � Optional � Active</small></span>
+                    <div class="paper-field-row-actions"><form th:action="@{/admin/papers/fields/{id}/active(id=${field.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="active" th:value="${!field.active}"><button type="submit" th:text="${field.active ? 'Deactivate' : 'Activate'}">Deactivate</button></form><button class="paper-field-edit-toggle" type="button" aria-expanded="false">Edit</button><form th:action="@{/admin/papers/fields/{id}/delete(id=${field.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button type="submit" th:attr="aria-label=|Remove ${field.label} field|">Remove</button></form></div>
+                    <form class="paper-field-edit-form" th:action="@{/admin/papers/fields/{id}/edit(id=${field.id})}" method="post" hidden>
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                        <label>Field label<input name="label" maxlength="120" th:value="${field.label}" required></label>
+                        <label>Input type<select name="inputType" data-paper-field-type required><option value="TEXT" th:selected="${field.inputType == 'TEXT'}">Short text</option><option value="TEXTAREA" th:selected="${field.inputType == 'TEXTAREA'}">Long text</option><option value="EMAIL" th:selected="${field.inputType == 'EMAIL'}">Email</option><option value="NUMBER" th:selected="${field.inputType == 'NUMBER'}">Number</option><option value="DATE" th:selected="${field.inputType == 'DATE'}">Date</option><option value="MONTH" th:selected="${field.inputType == 'MONTH'}">Month and year</option><option value="SELECT" th:selected="${field.inputType == 'SELECT'}">Dropdown</option></select></label>
+                        <label class="paper-field-options" th:hidden="${field.inputType != 'SELECT'}">Dropdown choices<input name="options" maxlength="500" th:value="${field.optionsText}" placeholder="National Conference, International Conference, Journal"></label>
+                        <label>Display order<input type="number" name="displayOrder" min="0" max="10000" th:value="${field.displayOrder}" required></label>
+                        <label class="paper-field-required"><input type="checkbox" name="required" value="true" th:checked="${field.required}"> Required</label>
+                        <div class="paper-field-edit-actions"><button type="submit">Save changes</button><button class="paper-field-edit-cancel" type="button">Cancel</button></div>
+                    </form>
+                </div>
+            </div>
+            <p class="paper-field-empty" th:if="${#lists.isEmpty(paperFields)}">No custom paper fields yet. Fields you add will appear on the user submission form.</p>
+        </section>
+        <section class="paper-field-manager" th:if="${recordType == 'PAPER'}" aria-labelledby="research-domain-manager-title">
+            <div class="paper-field-manager-heading"><div><h2 id="research-domain-manager-title">Research domain checkboxes</h2><p>Add or remove choices shown on the user paper submission form.</p></div><span class="paper-field-count" th:text="|${#lists.size(researchDomains)} options|">0 options</span></div>
+            <form class="paper-field-add-form" th:action="@{/admin/papers/research-domains}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><label>Domain name<input name="label" maxlength="120" placeholder="e.g. Human Computer Interaction" required></label><button type="submit">Add domain</button></form>
+            <div class="paper-field-list"><div class="paper-field-row" th:each="domain : ${researchDomains}"><span class="paper-field-row-label"><strong th:text="${domain}">Domain</strong><small th:if="${domain == 'Other (Please Specify)'}">Built-in option</small></span><form th:if="${domain != 'Other (Please Specify)'}" th:action="@{/admin/papers/research-domains/delete}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="label" th:value="${domain}"><button type="submit">Remove</button></form></div></div>
+        </section>
+        <section class="paper-field-manager patent-field-manager" th:if="${recordType == 'PATENT'}" aria-labelledby="patent-field-manager-title">
+            <div class="paper-field-manager-heading"><div><h2 id="patent-field-manager-title">Patent form fields</h2><p>Permanent patent columns are stored in <code>patent_information</code>. Add optional custom fields below; their values are stored in <code>patent_extra</code>.</p></div><span class="paper-field-count" th:text="|${#lists.size(patentFields)} custom fields|">0 custom fields</span></div>
+            <p class="paper-field-message success" th:if="${fieldSuccess}" th:text="${fieldSuccess}" role="status"></p>
+            <p class="paper-field-message error-notice" th:if="${fieldError}" th:text="${fieldError}" role="alert"></p>
+            <p class="paper-field-message error-notice" th:if="${param.csrfError}" role="alert">This admin form expired. Refresh the page and try again.</p>
+            <h3>Permanent fields</h3>
+            <div class="paper-field-list patent-fixed-field-list" aria-label="Permanent patent information fields">
+                <div class="paper-field-row"><span class="paper-field-row-label"><strong>Patent ID</strong><small>patent_information.patent_id</small></span></div>
+                <div class="paper-field-row"><span class="paper-field-row-label"><strong>Patent title</strong><small>patent_information.patent_title</small></span></div>
+                <div class="paper-field-row"><span class="paper-field-row-label"><strong>Patent Number</strong><small>patent_information.patent_number</small></span></div>
+                <div class="paper-field-row"><span class="paper-field-row-label"><strong>Inventor</strong><small>patent_information.inventor</small></span></div>
+                <div class="paper-field-row"><span class="paper-field-row-label"><strong>Filed Date</strong><small>patent_information.filed_date</small></span></div>
+                <div class="paper-field-row"><span class="paper-field-row-label"><strong>Patent Filing country</strong><small>patent_information.patent_filing_country</small></span></div>
+                <div class="paper-field-row"><span class="paper-field-row-label"><strong>Status</strong><small>patent_information.status</small></span></div>
+            </div>
+            <form class="paper-field-add-form patent-field-add-form" th:action="@{/admin/patents/fields}" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <label>Field label<input name="label" maxlength="120" placeholder="e.g. Filing reference" required></label>
+                <label>Input type<select name="inputType" required><option value="TEXT">Short text</option><option value="TEXTAREA">Long text</option><option value="EMAIL">Email</option><option value="NUMBER">Number</option><option value="DATE">Date</option><option value="SELECT">Dropdown</option></select></label>
+                <label>Dropdown choices<input name="options" maxlength="500" placeholder="Filed, Published, Granted"></label>
+                <label class="paper-field-required"><input type="checkbox" name="required" value="true"> Required</label>
+                <button type="submit">Add field</button>
+            </form>
+            <div class="paper-field-list" th:if="${!#lists.isEmpty(patentFields)}">
+                <div class="paper-field-row" th:each="field : ${patentFields}">
+                    <span class="paper-field-row-label"><strong th:text="${field.label}">Patent number</strong><small><span th:text="${field.inputType}">TEXT</span><span th:if="${field.inputType == 'SELECT'}" th:text="| · ${field.optionsText}|"> · Filed, Published</span><span th:text="${field.required ? ' · Required' : ' · Optional'}"> · Optional</span></small></span>
+                    <form th:action="@{/admin/patents/fields/{id}/active(id=${field.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="active" th:value="${!field.active}"><button type="submit" th:text="${field.active ? 'Deactivate' : 'Activate'}">Deactivate</button></form><form th:action="@{/admin/patents/fields/{id}/delete(id=${field.id})}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button type="submit" th:attr="aria-label=|Remove ${field.label} field|">Remove</button></form>
+                </div>
+            </div>
+            <p class="paper-field-empty" th:if="${#lists.isEmpty(patentFields)}">No custom patent fields yet. Add labels to create optional fields stored in patent_extra.</p>
+        </section>
+        <form class="admin-search admin-paper-date-search" th:if="${recordType == 'PAPER'}" th:action="@{/admin/papers}" method="get"><label for="record-search">Search</label><input id="record-search" name="q" th:value="${query}" placeholder="Search title, email, or submitted fields"><label for="from-month">From month/year</label><input id="from-month" type="month" name="fromMonth" th:value="${fromMonth}" aria-label="Filter from publication month"><label for="to-month">To month/year</label><input id="to-month" type="month" name="toMonth" th:value="${toMonth}" aria-label="Filter through publication month"><button type="submit">Filter</button><a th:href="@{/admin/papers}">Reset</a></form>
+        <p class="admin-date-range-error" th:if="${dateFilterError}" th:text="${dateFilterError}" role="alert"></p>
+        <form class="admin-search" th:if="${recordType == 'PATENT'}" th:action="@{/admin/patents}" method="get"><label for="record-search">Find a submission</label><input id="record-search" name="q" th:value="${query}" placeholder="Search title, email, or submitted fields"><label class="admin-date-filter-label" for="year-filter">Year</label><select id="year-filter" name="year"><option value="0">Any year</option><option th:each="availableYear : ${years}" th:value="${availableYear}" th:text="${availableYear}" th:selected="${availableYear == selectedYear}"></option></select><label class="admin-date-filter-label" for="month-filter">Month</label><select id="month-filter" name="month"><option value="0">All months</option><option value="1" th:selected="${selectedMonth == 1}">January</option><option value="2" th:selected="${selectedMonth == 2}">February</option><option value="3" th:selected="${selectedMonth == 3}">March</option><option value="4" th:selected="${selectedMonth == 4}">April</option><option value="5" th:selected="${selectedMonth == 5}">May</option><option value="6" th:selected="${selectedMonth == 6}">June</option><option value="7" th:selected="${selectedMonth == 7}">July</option><option value="8" th:selected="${selectedMonth == 8}">August</option><option value="9" th:selected="${selectedMonth == 9}">September</option><option value="10" th:selected="${selectedMonth == 10}">October</option><option value="11" th:selected="${selectedMonth == 11}">November</option><option value="12" th:selected="${selectedMonth == 12}">December</option></select><button type="submit">Filter</button><a th:href="@{/admin/patents}">Reset</a></form>
+        <section class="admin-table-card admin-dynamic-table-card">
+            <div class="table-scroll"><table class="admin-table admin-dynamic-table">
+                <thead><tr><th>Submitted by</th><th>Title</th><th>Submitted</th><th>Details</th><th>Actions</th></tr></thead>
+                <tbody>
+                <tr th:if="${records.empty}"><td colspan="5" class="table-empty">No matching submissions yet.</td></tr>
+                <tr th:each="record : ${records.content}">
+                    <td class="admin-submitter" th:text="${record.submitterUsername}">researcher</td>
+                    <td class="table-title" th:text="${record.title}">Research title</td>
+                    <td class="admin-submitted-date" th:text="${record.createdAtLabel}">14 Dec 2026</td>
+                    <td><button class="admin-view-fields" type="button" th:attr="data-fields=${record.fieldsJson},data-title=${record.title},data-submitter=${record.submitterUsername}" aria-label="View submission details" title="View details">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button></td>
+                    <td><form method="post" th:action="@{/admin/submissions/{type}/{id}/delete(type=${recordType},id=${record.id})}"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button class="record-delete-button" type="submit">Delete</button></form></td>
+                </tr>
+                </tbody>
+            </table></div>
+        </section>
+        <nav class="admin-pagination" th:if="${records.totalPages > 1 and recordType == 'PAPER'}" aria-label="Paper record pages"><a th:if="${records.hasPrevious()}" th:href="@{/admin/papers(q=${query},fromMonth=${fromMonth},toMonth=${toMonth},page=${records.number - 1})}">← Previous</a><span th:text="|Page ${records.number + 1} of ${records.totalPages}|">Page 1 of 1</span><a th:if="${records.hasNext()}" th:href="@{/admin/papers(q=${query},fromMonth=${fromMonth},toMonth=${toMonth},page=${records.number + 1})}">Next →</a></nav>
+        <nav class="admin-pagination" th:if="${records.totalPages > 1 and recordType == 'PATENT'}" aria-label="Patent record pages"><a th:if="${records.hasPrevious()}" th:href="@{/admin/patents(q=${query},year=${selectedYear},month=${selectedMonth},page=${records.number - 1})}">← Previous</a><span th:text="|Page ${records.number + 1} of ${records.totalPages}|">Page 1 of 1</span><a th:if="${records.hasNext()}" th:href="@{/admin/patents(q=${query},year=${selectedYear},month=${selectedMonth},page=${records.number + 1})}">Next →</a></nav>
+    </main>
+</div>
+<dialog class="admin-details-modal" id="submission-details" aria-labelledby="details-modal-title">
+    <div class="admin-modal-heading"><div><p class="admin-modal-eyebrow">SUBMISSION DETAILS</p><h2 id="details-modal-title">Research submission</h2><p id="details-modal-submitter"></p></div><button class="admin-modal-close" type="button" aria-label="Close details">&#215;</button></div>
+    <div class="admin-modal-table-wrap"><table class="admin-modal-table"><thead><tr><th>Field</th><th>Submitted value</th></tr></thead><tbody id="details-modal-fields"></tbody></table></div>
+</dialog>
+<dialog class="admin-import-summary-modal" id="admin-import-summary" aria-labelledby="admin-import-summary-title">
+    <div class="admin-import-summary-heading"><div><p class="admin-modal-eyebrow">BULK IMPORT</p><h2 id="admin-import-summary-title">Import summary</h2></div><button class="admin-modal-close" type="button" aria-label="Close import summary">&#215;</button></div>
+    <div class="admin-import-summary-content"><p class="admin-import-message" id="admin-import-message" hidden role="status"></p><div class="admin-import-metrics">
+        <div><span>Total rows</span><strong id="import-total-rows">0</strong></div>
+        <div><span>Linked to registered users</span><strong id="import-linked-count">0</strong></div>
+        <div><span>Pending user registration</span><strong id="import-pending-count">0</strong></div>
+        <div><span>Imported without submitter email</span><strong id="import-no-email-count">0</strong></div>
+        <div class="admin-import-skipped-metric"><span>Skipped rows</span><strong id="import-skipped-count">0</strong></div>
+    </div><section class="admin-import-warnings" id="admin-import-warnings-section" hidden><h3>Rows needing attention</h3><ul id="admin-import-warning-list"></ul></section>
+    <button class="admin-import-done" id="admin-import-done" type="button">Done</button></div>
+</dialog>
+<script th:src="@{/js/admin-records.js(v=9)}" defer></script>
+</body>
+</html>

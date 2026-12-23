@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>User accounts | C-DAC Research Admin</title><link rel="stylesheet" th:href="@{/css/auth.css(v=3)}"></head>
+<body class="admin-dashboard-page">
+<aside th:replace="~{admin-sidebar :: sidebar('users')}"></aside>
+<div class="dashboard-main-column">
+    <header class="dashboard-topbar"><div><span class="dashboard-mobile-brand">C-DAC Research</span><span class="dashboard-topbar-title">Registered users</span></div><div class="dashboard-topbar-right"><span class="dashboard-live-dot"></span><span>Account directory</span></div></header>
+    <main class="dashboard-content admin-records-content">
+        <div class="admin-records-heading"><div><p class="dashboard-hero-eyebrow">ACCOUNT DIRECTORY</p><h1>Registered users</h1><p>Browse registered C-DAC research accounts.</p></div><div class="admin-account-actions"><a class="admin-records-back admin-create-account-link" th:href="@{/admin/users/create}">＋ Create account</a><a class="admin-records-back" th:href="@{/admin/dashboard}">← Dashboard</a></div></div>
+        <p class="admin-account-notice" th:if="${createdUserEmail}" role="status">Account created for <strong th:text="${createdUserEmail}">user@cdac.in</strong>. Initial password: <strong>Cdac123#$</strong></p>
+        <form class="admin-search" th:action="@{/admin/users}" method="get"><label for="user-search">Find an account</label><input id="user-search" name="q" th:value="${query}" placeholder="Search C-DAC email"><button type="submit">Search</button><a th:href="@{/admin/users}">Reset</a></form>
+        <section class="admin-table-card"><div class="table-scroll"><table class="admin-table"><thead><tr><th>#</th><th>C-DAC email</th><th>Account role</th></tr></thead><tbody><tr th:if="${users.empty}"><td colspan="3" class="table-empty">No matching users.</td></tr><tr th:each="account,iter : ${users.content}"><td th:text="${users.number * users.size + iter.count}">1</td><td th:text="${account.email}">researcher@cdac.in</td><td><span class="role-badge">USER</span></td></tr></tbody></table></div></section>
+        <nav class="admin-pagination" th:if="${users.totalPages > 1}" aria-label="User pages"><a th:if="${users.hasPrevious()}" th:href="@{/admin/users(q=${query},page=${users.number - 1})}">← Previous</a><span th:text="|Page ${users.number + 1} of ${users.totalPages}|">Page 1 of 1</span><a th:if="${users.hasNext()}" th:href="@{/admin/users(q=${query},page=${users.number + 1})}">Next →</a></nav>
+    </main>
+</div>
+</body>
+</html>

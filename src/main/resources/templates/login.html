@@ -1,0 +1,66 @@
+﻿<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>C-DAC Senior Research Activity Portal | Sign in</title>
+    <link rel="stylesheet" th:href="@{/css/auth.css(v=4)}">
+</head>
+<body class="login-page research-login-page">
+<header class="research-login-header">
+    <a class="research-login-brand" th:href="@{/login}" aria-label="C-DAC Research Portal">
+        <img class="research-cdac-logo" th:src="@{/images/logo.svg}" alt="C-DAC">
+        <span class="research-brand-divider" aria-hidden="true"></span>
+        <span class="research-brand-name">Centre for Development<br>of Advanced Computing</span>
+    </a>
+</header>
+<section class="research-login-story" aria-label="Senior Research Activity Portal">
+    <h2>Senior Research<br>Activity Portal</h2>
+    <p class="research-login-motto"><span>Record</span><i></i><span>Manage</span><i></i><span>Showcase</span></p>
+    <div class="research-login-tagline"><strong>C-DAC</strong><span>Research for a Digital India</span><i aria-hidden="true"></i></div>
+</section>
+<main class="login-card research-login-card">
+    <div class="login-heading">
+        <span class="login-mark research-user-mark" aria-hidden="true"><svg viewBox="0 0 48 48" focusable="false"><circle cx="24" cy="17" r="8"/><path d="M8 41c0-9 6.5-15 16-15s16 6 16 15"/></svg></span>
+        <div><h1>Welcome Back</h1><p class="login-subtitle">Sign in to continue to your account</p></div>
+    </div>
+    <p class="research-default-password">Default password for new accounts: <strong>Cdac123#$</strong></p>
+    <p th:if="${param.error}" class="login-error" role="alert">Email/username or password is incorrect.</p>
+    <p th:if="${param.csrfError}" class="login-error" role="alert">This sign-in page expired. Refresh it and try again.</p>
+    <p th:if="${param.captchaError}" class="login-error" role="alert">The CAPTCHA was incorrect or expired. Enter uppercase and lowercase letters exactly as shown.</p>
+    <p th:if="${param.logout}" class="login-success" role="status">You have been logged out.</p>
+    <p th:if="${param.accountManaged}" class="login-success" role="status">Accounts are created by an administrator. Contact your administrator to request access.</p>
+    <p th:if="${passwordChanged}" class="login-success" role="status">Password updated. Sign in with your new password.</p>
+    <form class="login-form research-login-form" th:action="@{/login}" method="post" novalidate>
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+        <label class="visually-hidden" for="username">C-DAC email address</label>
+        <div class="login-input-wrap"><span class="login-input-icon" aria-hidden="true">✉</span><input class="login-input" id="username" name="username" type="email" autocomplete="username" pattern="[A-Za-z0-9._%+-]+@cdac\.in" placeholder="Enter your email address" required></div>
+        <label class="visually-hidden" for="password">Password</label>
+        <div class="login-input-wrap"><span class="login-input-icon" aria-hidden="true">▣</span><input class="login-input" id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required><button class="password-visibility" type="button" aria-label="Show password" aria-pressed="false" data-password-toggle="password"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg></button></div>
+        <div class="captcha-block">
+            <label for="captcha"><span class="captcha-shield" aria-hidden="true">✓</span> Security Verification</label>
+            <img class="captcha-image" th:src="${captchaImage}" alt="CAPTCHA challenge" width="190" height="60">
+            <button class="captcha-refresh" id="captcha-refresh" type="button" formnovalidate><span aria-hidden="true">⟳</span> Refresh CAPTCHA</button>
+            <small class="captcha-hint">Enter the characters shown above.</small>
+            <input class="login-input" id="captcha" name="captcha" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="6" minlength="6" required>
+        </div>
+        <button class="login-submit" type="submit"><span aria-hidden="true">⇥</span> Sign In</button>
+    </form>
+    <p class="login-register"><a th:href="@{/forgot-password}"><span aria-hidden="true">♙</span> Forgot Password?</a></p>
+    <p class="research-create-account">Need an account? Contact your administrator.</p>
+</main>
+<footer class="research-login-footer"><strong>⚙ &nbsp; C-DAC</strong><i></i><span>Ministry of Electronics and Information Technology, Government of India</span><i></i><a href="https://www.cdac.in" target="_blank" rel="noreferrer">www.cdac.in</a></footer>
+<script>
+document.querySelectorAll('[data-password-toggle]').forEach(function (button) {
+    button.addEventListener('click', function () {
+        const input = document.getElementById(button.dataset.passwordToggle);
+        const visible = input.type === 'password';
+        input.type = visible ? 'text' : 'password';
+        button.setAttribute('aria-pressed', String(visible));
+        button.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+    });
+});
+</script>
+<script th:src="@{/js/captcha-refresh.js(v=1)}" defer></script>
+</body>
+</html>

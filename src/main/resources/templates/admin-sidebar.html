@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<aside class="dashboard-sidebar" th:fragment="sidebar(activePage)">
+    <a class="dashboard-brand" th:href="@{/admin/dashboard}">
+        <span class="dashboard-brand-mark" aria-hidden="true">C</span>
+        <span><strong>C-DAC Research</strong><small>Administrator</small></span>
+    </a>
+    <nav class="dashboard-side-nav" aria-label="Admin navigation">
+        <p class="dashboard-nav-label">WORKSPACE</p>
+        <a class="dashboard-nav-link" th:classappend="${activePage == 'dashboard'} ? ' is-active'" th:href="@{/admin/dashboard}"><span class="side-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span>Dashboard</span></a>
+        <p class="dashboard-nav-label dashboard-nav-label-spaced">MANAGE SUBMISSIONS</p>
+        <a class="dashboard-nav-link" th:classappend="${activePage == 'papers'} ? ' is-active'" th:href="@{/admin/papers}"><span class="side-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v6h5M10 13h6M10 17h6"/></svg></span><span>Paper information</span></a>
+        <a class="dashboard-nav-link" th:classappend="${activePage == 'patents'} ? ' is-active'" th:href="@{/admin/patents}"><span class="side-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 20 8v8l-8 5-8-5V8z"/><path d="m8 12 2.5 2.5L16 9"/></svg></span><span>Patent information</span></a>
+        <p class="dashboard-nav-label dashboard-nav-label-spaced">ACCOUNTS</p>
+        <a class="dashboard-nav-link" th:classappend="${activePage == 'users'} ? ' is-active'" th:href="@{/admin/users}"><span class="side-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1.5A5.5 5.5 0 0 1 8 13h2a5.5 5.5 0 0 1 5.5 5.5V20M17 8h5M19.5 5.5v5"/></svg></span><span>Registered users</span></a>
+        <a class="dashboard-nav-link" th:classappend="${activePage == 'create-user'} ? ' is-active'" th:href="@{/admin/users/create}"><span class="side-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><span>Create account</span></a>
+    </nav>
+    <div class="dashboard-sidebar-foot">
+        <span class="dashboard-avatar" aria-hidden="true">A</span>
+        <span class="dashboard-account"><strong>Administrator</strong><small>Protected admin area</small></span>
+        <form th:action="@{/admin/logout}" method="post"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><button class="dashboard-logout" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M13 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Sign out</span></button></form>
+    </div>
+</aside>
+</body>
+</html>

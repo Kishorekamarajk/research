@@ -1,0 +1,23 @@
+.research-domain-field{grid-column:1/-1;min-width:0;margin:0;padding:14px;border:1px solid #dfe8f2;border-radius:12px;background:#fbfdff}
+.research-domain-field legend{padding:0 6px;color:#30496d;font-size:13px;font-weight:750}
+.research-domain-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:22px;row-gap:9px;align-items:start}
+.research-domain-options label{display:grid;grid-template-columns:18px minmax(0,1fr);align-items:center;column-gap:9px;min-width:0;min-height:30px;margin:0;color:#445a76;font-size:12px;line-height:1.35}
+.research-domain-options input{grid-column:1;grid-row:1;width:16px;height:16px;justify-self:center;margin:0;accent-color:#1768b2}
+.research-domain-options span{grid-column:2;grid-row:1;min-width:0;overflow-wrap:anywhere}
+.research-domain-options span{overflow-wrap:anywhere}
+.research-domain-other{grid-column:1/-1;display:grid;gap:6px;margin-top:12px;color:#30496d;font-size:12px;font-weight:700}
+.research-domain-other[hidden]{display:none}
+.research-domain-other input{height:40px;padding:8px 11px;border:1px solid #dce5ef;border-radius:8px;font:inherit;font-weight:400}
+.research-domain-options label:has(input:checked){color:#0759a5;font-weight:700}
+.record-entry-details-button{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:1px solid #dce8f5;border-radius:8px;background:#f7fbff;color:#3479b6}
+.record-entry-details-button:hover{background:#edf6ff;text-decoration:none}
+.record-entry-details-eye{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.domain-kpi-controls{display:flex;align-items:center;gap:12px}
+.domain-kpi-controls button{padding:5px 10px;border:1px solid #d8e5f3;border-radius:7px;background:#fff;color:#2869a8;font:inherit;font-size:10px;font-weight:750;cursor:pointer}
+.domain-kpi-controls button:hover{background:#f2f8ff}
+.domain-kpi-controls button:focus-visible{outline:3px solid #80b5e8;outline-offset:2px}
+.category-kpi-grid.domain-kpi-collapsed{grid-template-columns:repeat(5,minmax(0,1fr))}
+.category-kpi-card[hidden]{display:none}
+@media(max-width:760px){.category-kpi-grid.domain-kpi-collapsed{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.research-domain-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.research-domain-options{grid-template-columns:1fr}}

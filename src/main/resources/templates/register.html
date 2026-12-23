@@ -1,0 +1,30 @@
+﻿<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Create C-DAC account</title><link rel="stylesheet" th:href="@{/css/auth.css}">
+</head>
+<body class="portal-register-page">
+<section class="portal-register-story" aria-label="C-DAC Research Portal">
+    <h1>C-DAC<br><span>Research</span> Portal</h1>
+    <p class="portal-register-motto"><em>Research</em><i></i><em>Innovation</em><i></i><em>Excellence</em></p>
+    <div class="portal-register-rule"></div>
+    <p class="portal-register-copy">Empowering Research and Innovation<br>for a Digital India</p>
+</section>
+<main class="portal-register-card">
+    <header class="portal-register-heading">
+        <span class="portal-register-icon" aria-hidden="true"><svg viewBox="0 0 48 48" focusable="false"><circle cx="21" cy="15" r="8"/><path d="M6 41c0-9 6-14 15-14 4 0 7 1 10 3M37 29v15M29.5 36.5h15"/></svg></span>
+        <div><p class="portal-register-eyebrow">C-DAC RESEARCH PORTAL</p><h2>Create <span>Account</span></h2><p>Register with your C-DAC email address.</p></div>
+    </header>
+    <p class="portal-register-password"><span aria-hidden="true">▣</span> Your initial password will be: <strong>Cdac123#$</strong>. Change it after signing in.</p>
+    <form class="portal-register-form" th:action="@{/register}" th:object="${form}" method="post">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+        <label for="email"><span aria-hidden="true">✉</span> C-DAC email address</label>
+        <div class="portal-register-input"><span aria-hidden="true">✉</span><input id="email" th:field="*{email}" type="email" autocomplete="email" pattern="[A-Za-z0-9._%+-]+@cdac\.in" placeholder="name@cdac.in" required></div>
+        <p class="portal-register-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}" role="alert"></p>
+        <button type="submit">Create account <span aria-hidden="true">➜</span></button>
+    </form>
+    <p class="portal-register-signin">Already registered? <a th:href="@{/login}">Sign in</a></p>
+</main>
+</body>
+</html>
