@@ -100,6 +100,86 @@ public final class SubmissionPdfGenerator {
         return buildPdf(streams, 595, 842);
     }
 
+    public static byte[] generateYearRecords(int year, int paperCount, int patentCount, List<YearRecordRow> records, java.util.Set<String> selectedColumns) {
+        List<String> columnIds = List.of("serial", "submitter", "count", "details", "firstAuthor", "otherAuthor").stream()
+                .filter(selectedColumns::contains).toList();
+        if (columnIds.isEmpty()) columnIds = List.of("serial", "submitter", "count", "details", "firstAuthor", "otherAuthor");
+        Map<String, String> headingsById = Map.of("serial", "S.no", "submitter", "Submitted by", "count", "Count",
+                "details", "Details", "firstAuthor", "First author", "otherAuthor", "Other author");
+        Map<String, Integer> widthsById = Map.of("serial", 34, "submitter", 90, "count", 52,
+                "details", 205, "firstAuthor", 78, "otherAuthor", 88);
+        int availableWidth = 547;
+        int selectedBaseWidth = columnIds.stream().mapToInt(widthsById::get).sum();
+        int[] widths = new int[columnIds.size()];
+        int assignedWidth = 0;
+        for (int index = 0; index < columnIds.size(); index++) {
+            widths[index] = index == columnIds.size() - 1 ? availableWidth - assignedWidth
+                    : Math.max(28, widthsById.get(columnIds.get(index)) * availableWidth / selectedBaseWidth);
+            assignedWidth += widths[index];
+        }
+        List<TableSegment> segments = new ArrayList<>();
+        for (YearRecordRow record : records) {
+            List<List<String>> cells = new ArrayList<>();
+            for (int index = 0; index < columnIds.size(); index++) {
+                int charsPerLine = Math.max(6, (widths[index] - 8) / 3);
+                String column = columnIds.get(index);
+                cells.add(switch (column) {
+                    case "serial" -> wrap(Integer.toString(record.serial()), charsPerLine);
+                    case "submitter" -> wrap(clean(record.name()), charsPerLine);
+                    case "count" -> wrap(clean(record.count()), charsPerLine);
+                    case "details" -> wrapPreservingLines(record.details().replace("|||", "\n\n"), charsPerLine);
+                    case "firstAuthor" -> wrap(clean(record.firstAuthor()), charsPerLine);
+                    case "otherAuthor" -> wrap(clean(record.otherAuthor()), charsPerLine);
+                    default -> List.of("");
+                });
+            }
+            int lineCount = cells.stream().mapToInt(List::size).max().orElse(1);
+            for (int offset = 0; offset < lineCount; offset += 65) {
+                List<List<String>> part = new ArrayList<>();
+                for (List<String> cell : cells) part.add(cell.subList(Math.min(offset, cell.size()), Math.min(offset + 65, cell.size())));
+                segments.add(new TableSegment(part, Math.min(65, lineCount - offset)));
+            }
+        }
+        List<List<TableSegment>> pages = new ArrayList<>();
+        List<TableSegment> page = new ArrayList<>(); int used = 0;
+        for (TableSegment segment : segments) {
+            int height = segment.lines() * 8 + 8;
+            if (used + height > 670 && !page.isEmpty()) { pages.add(page); page = new ArrayList<>(); used = 0; }
+            page.add(segment); used += height;
+        }
+        if (!page.isEmpty() || pages.isEmpty()) pages.add(page);
+        List<String> streams = new ArrayList<>();
+        for (int pageIndex = 0; pageIndex < pages.size(); pageIndex++) {
+            StringBuilder stream = new StringBuilder();
+            stream.append("0.12 0.32 0.54 rg 24 776 547 42 re f\n");
+            text(stream, "F2", 12, 38, 801, "C-DAC | YEAR RECORDS" + (year > 0 ? " | " + year : " | ALL YEARS"), "1 1 1 rg");
+            text(stream, "F1", 7.5, 38, 786, "Papers: " + paperCount + "  |  Patents: " + patentCount, "0.88 0.94 0.99 rg");
+            int x = 24;
+            for (int column = 0; column < widths.length; column++) {
+                stream.append("0.88 0.93 0.97 rg ").append(x).append(" 736 ").append(widths[column]).append(" 34 re f\n");
+                stream.append("0.65 0.74 0.83 RG 0.65 w ").append(x).append(" 736 ").append(widths[column]).append(" 34 re S\n");
+                int headingY = 750;
+                for (String line : wrap(headingsById.get(columnIds.get(column)), Math.max(5, widths[column] / 3))) { text(stream, "F2", 6.2, x + 3, headingY, line, "0.15 0.27 0.39 rg"); headingY -= 8; }
+                x += widths[column];
+            }
+            int y = 736;
+            for (TableSegment segment : pages.get(pageIndex)) {
+                int height = segment.lines() * 8 + 8; int cellX = 24;
+                for (int column = 0; column < widths.length; column++) {
+                    stream.append("1 1 1 rg ").append(cellX).append(' ').append(y - height).append(' ').append(widths[column]).append(' ').append(height).append(" re f\n");
+                    stream.append("0.72 0.79 0.87 RG 0.55 w ").append(cellX).append(' ').append(y - height).append(' ').append(widths[column]).append(' ').append(height).append(" re S\n");
+                    int textY = y - 11;
+                    for (String line : segment.cells().get(column)) { text(stream, "F1", 6.1, cellX + 3, textY, line, "0.15 0.20 0.27 rg"); textY -= 8; }
+                    cellX += widths[column];
+                }
+                y -= height;
+            }
+            text(stream, "F1", 7, 24, 24, "C-DAC Research Management  |  Page " + (pageIndex + 1) + " of " + pages.size(), "0.40 0.48 0.56 rg");
+            streams.add(stream.toString());
+        }
+        return buildPdf(streams, 595, 842);
+    }
+
     private static byte[] buildPdf(List<String> streams, int pageWidth, int pageHeight) {
         int pageCount = streams.size();
         int firstPageObject = 5;
@@ -251,6 +331,13 @@ public final class SubmissionPdfGenerator {
         return lines;
     }
 
+    private static List<String> wrapPreservingLines(String value, int maxLength) {
+        List<String> lines = new ArrayList<>();
+        String source = value == null ? "" : value;
+        for (String line : source.split("\\R", -1)) lines.addAll(wrap(clean(line), maxLength));
+        return lines;
+    }
+
     private static void text(StringBuilder out, String font, double size, int x, int y, String value, String color) {
         out.append(color).append(" BT /").append(font).append(' ').append(size).append(" Tf ")
                 .append(x).append(' ').append(y).append(" Td (").append(pdfEscape(value)).append(") Tj ET\n");
@@ -267,5 +354,6 @@ public final class SubmissionPdfGenerator {
     private record Row(String label, String value) {}
     public record ReportRow(int serial, String type, String title, String firstAuthor, String otherAuthor,
             String submittedDate, String details) {}
+    public record YearRecordRow(int serial, String name, String count, String details, String firstAuthor, String otherAuthor) {}
     private record TableSegment(List<List<String>> cells, int lines) {}
 }

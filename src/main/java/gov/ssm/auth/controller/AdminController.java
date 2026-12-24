@@ -657,6 +657,132 @@ public class AdminController {
         return "admin-name-records";
     }
 
+    @GetMapping("/admin/year-records")
+    public String yearRecords(@RequestParam(defaultValue = "0") int year, Model model) {
+        int selectedYear = validYear(year) ? year : 0;
+        List<PaperInformation> yearPapers = papers.findAllByOrderByCreatedAtDesc().stream()
+                .filter(record -> isMeaningfulPaperTitle(record.getTitle()))
+                .filter(record -> selectedYear == 0 || java.util.Objects.equals(record.getPublicationYear(), selectedYear))
+                .toList();
+        List<PatentInformation> yearPatents = patents.findAllByOrderByCreatedAtDesc().stream()
+                .filter(record -> isMeaningfulPaperTitle(record.getTitle()))
+                .filter(record -> selectedYear == 0 || (record.getFiledDate() != null && record.getFiledDate().startsWith(Integer.toString(selectedYear))))
+                .toList();
+        researchSubmissionService.attachExtras(yearPapers, "PAPER");
+        researchSubmissionService.attachExtras(yearPatents, "PATENT");
+        List<Map<String, String>> rows = yearRecordRows(yearPapers, yearPatents);
+        model.addAttribute("selectedYear", selectedYear);
+        model.addAttribute("years", yearRecordYears());
+        model.addAttribute("records", rows);
+        model.addAttribute("paperCount", yearPapers.size());
+        model.addAttribute("patentCount", yearPatents.size());
+        return "admin-year-records";
+    }
+
+    @GetMapping("/admin/year-records/pdf")
+    public ResponseEntity<byte[]> downloadYearRecordsPdf(@RequestParam(defaultValue = "0") int year,
+            @RequestParam(defaultValue = "serial,submitter,count,details,firstAuthor,otherAuthor") String columns) {
+        int selectedYear = validYear(year) ? year : 0;
+        List<PaperInformation> yearPapers = papers.findAllByOrderByCreatedAtDesc().stream()
+                .filter(record -> isMeaningfulPaperTitle(record.getTitle()))
+                .filter(record -> selectedYear == 0 || java.util.Objects.equals(record.getPublicationYear(), selectedYear)).toList();
+        List<PatentInformation> yearPatents = patents.findAllByOrderByCreatedAtDesc().stream()
+                .filter(record -> isMeaningfulPaperTitle(record.getTitle()))
+                .filter(record -> selectedYear == 0 || (record.getFiledDate() != null && record.getFiledDate().startsWith(Integer.toString(selectedYear)))).toList();
+        researchSubmissionService.attachExtras(yearPapers, "PAPER");
+        researchSubmissionService.attachExtras(yearPatents, "PATENT");
+        List<Map<String, String>> rows = yearRecordRows(yearPapers, yearPatents);
+        List<gov.ssm.auth.util.SubmissionPdfGenerator.YearRecordRow> pdfRows = new ArrayList<>();
+        int serial = 1;
+        for (Map<String, String> row : rows) pdfRows.add(new gov.ssm.auth.util.SubmissionPdfGenerator.YearRecordRow(
+                serial++, row.get("name"), "paper: " + row.get("paperCount") + ", patent: " + row.get("patentCount"), row.get("details"), row.get("firstAuthor"), row.get("otherAuthor")));
+        Set<String> selectedColumns = java.util.Arrays.stream(columns.split(","))
+                .map(String::trim).filter(Set.of("serial", "submitter", "count", "details", "firstAuthor", "otherAuthor")::contains)
+                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+        if (selectedColumns.isEmpty()) selectedColumns.addAll(List.of("serial", "submitter", "count", "details", "firstAuthor", "otherAuthor"));
+        byte[] pdf = gov.ssm.auth.util.SubmissionPdfGenerator.generateYearRecords(selectedYear, yearPapers.size(), yearPatents.size(), pdfRows, selectedColumns);
+        String label = selectedYear == 0 ? "all_years" : Integer.toString(selectedYear);
+        return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"year_records_" + label + ".pdf\"")
+                .contentType(MediaType.APPLICATION_PDF).body(pdf);
+    }
+
+    private List<Integer> yearRecordYears() {
+        Set<Integer> result = new LinkedHashSet<>(papers.findSubmissionYears());
+        result.addAll(patents.findSubmissionYears());
+        return result.stream().filter(this::validYear).sorted(java.util.Comparator.reverseOrder()).toList();
+    }
+
+    private List<Map<String, String>> yearRecordRows(List<PaperInformation> yearPapers, List<PatentInformation> yearPatents) {
+        Map<String, Map<String, String>> rowsBySubmitter = new LinkedHashMap<>();
+        for (PaperInformation paper : yearPapers) {
+            Map<String, String> row = rowsBySubmitter.computeIfAbsent(submitterKey(paper.getUserEmail(), paper.getSubmittedByName()),
+                    key -> newYearRecordRow(paper.getSubmittedByName()));
+            appendYearRecordDetails(row, "PAPER", paper.getId(), java.util.stream.Stream.concat(
+                        java.util.stream.Stream.of(Map.entry("Paper name", paper.getTitle())),
+                        paper.toFieldMap().entrySet().stream())
+                        .map(entry -> entry.getKey() + ": " + entry.getValue())
+                        .collect(java.util.stream.Collectors.joining("\n")), "paper");
+            appendYearRecordAuthors(row, paper.getFirstAuthor(), paper.getOtherAuthor());
+        }
+        for (PatentInformation patent : yearPatents) {
+            Map<String, String> row = rowsBySubmitter.computeIfAbsent(submitterKey(patent.getMailId(), patent.getSubmittedByName()),
+                    key -> newYearRecordRow(patent.getSubmittedByName()));
+            appendYearRecordDetails(row, "PATENT", patent.getId(), java.util.stream.Stream.concat(
+                        java.util.stream.Stream.of(Map.entry("Patent name", patent.getTitle())),
+                        patent.toFieldMap().entrySet().stream())
+                        .map(entry -> entry.getKey() + ": " + entry.getValue())
+                        .collect(java.util.stream.Collectors.joining("\n")), "patent");
+            List<String> inventors = patent.getInventor() == null ? List.of() : java.util.Arrays.stream(patent.getInventor().split("[,;\\n]+" )).map(String::trim).filter(value -> !value.isBlank()).toList();
+            appendYearRecordAuthors(row, inventors.isEmpty() ? "" : inventors.get(0), inventors.size() < 2 ? "" : String.join(", ", inventors.subList(1, inventors.size())));
+        }
+        return new ArrayList<>(rowsBySubmitter.values());
+    }
+
+    private String submitterKey(String email, String name) {
+        return email == null || email.isBlank() ? "name:" + (name == null ? "" : name.trim().toLowerCase(Locale.ROOT)) : email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private Map<String, String> newYearRecordRow(String submitterName) {
+        Map<String, String> row = new LinkedHashMap<>();
+        row.put("name", submitterName == null || submitterName.isBlank() ? "Unknown submitter" : submitterName);
+        row.put("paperCount", "0");
+        row.put("patentCount", "0");
+        row.put("count", "paper: 0, patent: 0");
+        row.put("details", "");
+        row.put("recordActions", "");
+        row.put("firstAuthor", "");
+        row.put("otherAuthor", "");
+        return row;
+    }
+
+    private void appendYearRecordDetails(Map<String, String> row, String recordType, Long recordId, String details, String type) {
+        String countKey = type + "Count";
+        int itemNumber = Integer.parseInt(row.get(countKey)) + 1;
+        row.put(countKey, Integer.toString(itemNumber));
+        row.put("count", "paper: " + row.get("paperCount") + ", patent: " + row.get("patentCount"));
+        String heading = type.equals("paper") ? itemNumber + ". Paper details" : itemNumber + ". Patent details";
+        String block = heading + "\n" + details;
+        row.put("details", row.get("details").isBlank() ? block : row.get("details") + "|||" + block);
+        String action = recordType + ":" + recordId;
+        row.put("recordActions", row.get("recordActions").isBlank() ? action : row.get("recordActions") + "|||" + action);
+    }
+
+    private void appendYearRecordAuthors(Map<String, String> row, String firstAuthor, String otherAuthors) {
+        appendUniqueNames(row, "firstAuthor", firstAuthor);
+        appendUniqueNames(row, "otherAuthor", otherAuthors);
+    }
+
+    private void appendUniqueNames(Map<String, String> row, String key, String names) {
+        if (names == null || names.isBlank()) return;
+        List<String> collected = new ArrayList<>();
+        if (!row.get(key).isBlank()) collected.addAll(java.util.Arrays.asList(row.get(key).split("; ")));
+        for (String name : names.split("[,;\\n]+")) {
+            String cleaned = name.trim();
+            if (!cleaned.isBlank() && collected.stream().noneMatch(existing -> existing.equalsIgnoreCase(cleaned))) collected.add(cleaned);
+        }
+        row.put(key, String.join("; ", collected));
+    }
+
     @GetMapping("/admin/api/name-records/users")
     @ResponseBody
     public List<gov.ssm.auth.dto.AuthorSuggestion> searchNameRecordsUsers(@RequestParam(defaultValue = "") String q) {
@@ -871,6 +997,15 @@ public class AdminController {
         redirectAttributes.addFlashAttribute(deleted ? "submissionSuccess" : "submissionError",
                 deleted ? "The submission was deleted." : "That submission was not found.");
         return "redirect:" + ("PATENT".equalsIgnoreCase(type) ? "/admin/patents" : "/admin/papers");
+    }
+
+    @PostMapping("/admin/year-records/submissions/{type}/{id}/delete")
+    public String deleteYearRecordSubmission(@PathVariable String type, @PathVariable Long id,
+            @RequestParam(defaultValue = "0") int year, RedirectAttributes redirectAttributes) {
+        boolean deleted = researchSubmissionService.deleteAny(type, id);
+        redirectAttributes.addFlashAttribute(deleted ? "submissionSuccess" : "submissionError",
+                deleted ? "The submission was deleted." : "That submission was not found.");
+        return "redirect:/admin/year-records?year=" + (validYear(year) ? year : 0);
     }
 
     private boolean validYear(int year) {

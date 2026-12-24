@@ -1,0 +1,63 @@
+﻿<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Year records | C-DAC Research Admin</title>
+    <link rel="stylesheet" th:href="@{/css/auth.css}">
+</head>
+<body class="admin-dashboard-page">
+<aside th:replace="~{admin-sidebar :: sidebar('year-records')}"></aside>
+<div class="dashboard-main-column">
+    <header class="dashboard-topbar"><div><span class="dashboard-mobile-brand">C-DAC Research</span><span class="dashboard-topbar-title">Year records</span></div><div class="dashboard-topbar-right"><span class="dashboard-live-dot"></span><span>Research archive</span></div></header>
+    <main class="dashboard-content">
+        <section class="dashboard-hero">
+            <div class="dashboard-hero-copy"><p class="dashboard-hero-eyebrow">RESEARCH ARCHIVE</p><h1>Year records</h1><p>Filter papers and patents by publication or filing year, then download the complete record list.</p></div>
+            <div class="dashboard-hero-status"><span class="dashboard-status-dot"></span>All records included</div>
+        </section>
+        <section class="admin-year-records-card">
+            <div class="admin-year-records-heading"><div><h2 th:text="${selectedYear == 0 ? 'All years' : 'Records for ' + selectedYear}">Records for year</h2><p>Paper and patent totals for the selected year.</p></div><a class="admin-year-download" th:href="@{/admin/year-records/pdf(year=${selectedYear})}">Download PDF</a></div>
+            <form class="admin-search admin-year-filter" th:action="@{/admin/year-records}" method="get"><label for="year-select">Select year</label><select id="year-select" name="year"><option value="0" th:selected="${selectedYear == 0}">All years</option><option th:each="availableYear : ${years}" th:value="${availableYear}" th:text="${availableYear}" th:selected="${availableYear == selectedYear}"></option></select><button type="submit">Filter</button><a th:href="@{/admin/year-records}">Reset</a></form>
+            <div class="admin-year-counts"><span><strong th:text="${paperCount}">0</strong> Papers</span><span><strong th:text="${patentCount}">0</strong> Patents</span><span><strong th:text="${paperCount + patentCount}">0</strong> Total records</span></div>
+            <fieldset class="admin-year-column-filters" aria-label="Choose columns to display and download"><legend>Columns to show and download</legend><label><input type="checkbox" data-year-column-toggle="serial" checked> S.no</label><label><input type="checkbox" data-year-column-toggle="submitter" checked> Submitted by</label><label><input type="checkbox" data-year-column-toggle="count" checked> Count</label><label><input type="checkbox" data-year-column-toggle="details" checked> Details</label><label><input type="checkbox" data-year-column-toggle="firstAuthor" checked> First author</label><label><input type="checkbox" data-year-column-toggle="otherAuthor" checked> Other author</label></fieldset>
+            <div class="table-scroll">
+                <table class="admin-table admin-year-table">
+                    <thead><tr><th data-year-column="serial">S.no</th><th data-year-column="submitter">Submitted by</th><th data-year-column="count">Count</th><th data-year-column="details">Details</th><th data-year-column="firstAuthor">First author</th><th data-year-column="otherAuthor">Other author</th></tr></thead>
+                    <tbody>
+                    <tr th:if="${#lists.isEmpty(records)}"><td colspan="6" class="table-empty">No paper or patent records were found for this year.</td></tr>
+                    <tr th:each="record, status : ${records}">
+                        <td data-year-column="serial" th:text="${status.count}">1</td>
+                        <td data-year-column="submitter" th:text="${record.name}">Submitter name</td>
+                        <td data-year-column="count" class="admin-year-count-cell" th:text="${record.count}">paper: 2, patent: 0</td>
+                        <td data-year-column="details" class="admin-year-details-cell"><div class="admin-year-detail-item" th:each="detail, detailStatus : ${#strings.arraySplit(record.details, '|||')}"><div class="admin-year-detail-heading"><strong th:text="${#strings.substringBefore(detail, '&#10;')}">1. Paper details</strong><form class="admin-year-delete-form" th:with="recordAction=${#strings.arraySplit(record.recordActions, '|||')[detailStatus.index]}" th:action="@{/admin/year-records/submissions/{type}/{id}/delete(type=${#strings.substringBefore(recordAction, ':')},id=${#strings.substringAfter(recordAction, ':')})}" method="post" onsubmit="return confirm('Delete this submission record?');"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"><input type="hidden" name="year" th:value="${selectedYear}"><button class="admin-year-delete-button" type="submit" aria-label="Delete this submission record" title="Delete this submission record"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg></button></form></div><div class="admin-year-detail-copy" th:text="${#strings.substringAfter(detail, '&#10;')}">Paper name: Saved title</div></div></td>
+                        <td data-year-column="firstAuthor" class="admin-year-details-cell" th:text="${record.firstAuthor}">First author</td>
+                        <td data-year-column="otherAuthor" class="admin-year-details-cell" th:text="${record.otherAuthor}">Other author</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+<script>
+(() => {
+    const toggles = [...document.querySelectorAll('[data-year-column-toggle]')];
+    const download = document.querySelector('.admin-year-download');
+    const syncColumns = () => {
+        const selected = toggles.filter((toggle) => toggle.checked).map((toggle) => toggle.dataset.yearColumnToggle);
+        document.querySelectorAll('[data-year-column]').forEach((cell) => {
+            cell.hidden = !selected.includes(cell.dataset.yearColumn);
+        });
+        const url = new URL(download.href);
+        url.searchParams.set('columns', selected.join(','));
+        download.href = url.toString();
+    };
+    toggles.forEach((toggle) => toggle.addEventListener('change', () => {
+        if (!toggles.some((item) => item.checked)) toggle.checked = true;
+        syncColumns();
+    }));
+    syncColumns();
+})();
+</script>
+</body>
+</html>
